@@ -378,7 +378,7 @@ body.trdo #cams .mx,body.trdo #vwb,body.trdo #fitm{display:none!important}
 <label class="btn big" id="fml" for="fm">＋ MVR-Dateien hinzufügen</label>
 <div id="flist"></div></div>
 <button class="btn ghost" id="sback" type="button" hidden>Zurück zur geöffneten Datei</button>
-<div id="smsg"></div><div id="spg" class="bar" hidden><i></i></div>
+<button class="btn" id="supd" type="button" hidden></button><div id="smsg"></div><div id="spg" class="bar" hidden><i></i></div>
 <small>Alles bleibt auf diesem Gerät: Projekte, MVR-Dateien, Zuschnitte und Pläne werden nur lokal gespeichert. Auf einen MVR-Server gelangt nur, was du ausdrücklich mit „Auf Server hochladen“ auswählst.</small></div>
 <div id="wprog" hidden><div class="wpc"><b id="wpt">Bitte warten …</b><div class="wpbar"><i id="wpb"></i></div><span id="wpp"></span></div></div>
 <header>
@@ -443,7 +443,7 @@ body.trdo #cams .mx,body.trdo #vwb,body.trdo #fitm{display:none!important}
 <button class="mg" type="button">MVR</button><div class="mgc"><button class="mi" id="msave" type="button">Geänderte MVR speichern</button><button class="mi" id="mrot" type="button">MVR drehen (90°-Schritte) …</button><button class="mi" id="mtref" type="button">Bezugspunkte der Traversen …</button><button class="mi" id="mcrop" type="button">MVR zuschneiden …</button><button class="mi" id="marea" type="button">Bereich ausschneiden (Rechteck im 3D)</button><button class="mi" id="mcmp" type="button">Mit anderer MVR vergleichen …</button></div>
 <button class="mg" type="button">Export</button><div class="mgc"><button class="mi" id="mexp" type="button">Patch exportieren (PDF / CSV) …</button><button class="mi" id="mplan" type="button">Plan mit Beschriftung (PDF) …</button><button class="mi" id="mplana" type="button">Plan aus Bereich (Rechteck im 3D) …</button><button class="mi" id="mstk" type="button">Etiketten drucken (PDF) …</button><button class="mi" id="mlbn" type="button">Etiketten-Beschriftung anpassen …</button></div>
 <button class="mg" type="button">App &amp; Info</button><div class="mgc"><button class="mi" id="mstat" type="button">Statistik</button><button class="mi" id="mdiag" type="button">3D-Diagnose</button><button class="mi" id="msqf" type="button">Scan-Fenster: Angaben wählen …</button><button class="mi" id="mtheme" type="button">Helles Design</button><button class="mi" id="mhelp" type="button">Hilfe</button><button class="mi" id="mabout" type="button">Über die App</button></div>
-<div id="mver"></div></div>
+<button class="mi" id="mupd" type="button" hidden></button><div id="mver"></div></div>
 <div id="mbar" hidden><b id="mb"></b><button class="xb" id="mend" type="button" aria-label="Mehrfachauswahl beenden" title="Mehrfachauswahl beenden">✕</button><div class="mr"><button class="btn" id="mall" type="button">Alle sichtbaren</button><button class="btn" id="mnone" type="button">Keine</button><button class="btn" id="medit2" type="button">Ändern …</button></div></div>
 <div id="qsv" hidden><video id="qsvd" playsinline muted autoplay></video><div id="qsfr"></div><div id="qstop"><b id="qst">QR-Code scannen</b><button class="btn ghost" id="qstc" type="button" hidden>Licht</button><button class="btn ghost" id="qssw" type="button" hidden>Kamera wechseln</button><button class="xb" id="qsx" type="button" aria-label="Schließen">✕</button></div><div id="qsbot"><p id="qsm"></p><p id="qsd"></p><button id="qssh" type="button" aria-label="Foto aufnehmen" hidden></button><div id="qsfr2"><input id="qsfi" type="text" placeholder="oder FID eintippen" autocomplete="off"><button class="btn" id="qsfo" type="button">Öffnen</button></div></div></div><input id="fph" type="file" accept="image/*" hidden><div id="qrv" hidden><b id="qrt"></b><canvas id="qrc" width="10" height="10"></canvas><div id="qrdots" hidden></div><p id="qrp"></p><button class="btn" id="qrx" type="button">Fertig</button></div><div id="ntv" hidden><div id="nth"><b id="ntt"></b><button class="btn ghost" id="ntp" type="button">Als PDF</button><button id="ntx" type="button" aria-label="Schließen" title="Schließen">✓</button></div><div id="ntb"></div></div><div id="jml" hidden></div><div id="xsl" hidden></div><div id="vwl" hidden></div>
 <div id="edd" hidden><div class="dlg"><b id="edt"></b><p id="edn"></p>
@@ -671,7 +671,7 @@ let R,Sc,Cam,Ctl,world,helper,grid,dirty=true,light=false;
 let stkOn=false,STKG=null,STL=[],TV=null; /* Stückelung im 3D / 3D je Traverse (siehe unten) */
 const cssv=n=>getComputedStyle(document.body).getPropertyValue(n).trim();
 /* Helles / dunkles Design: Auswahl wird auf dem Gerät gemerkt */
-const VER='3.8';let measOn=false,MS={pts:[],g:null,drag:null,skip:0};
+const VER='3.9';let measOn=false,MS={pts:[],g:null,drag:null,skip:0};
 let pivM=null,navWas=false,NOTES={};try{NOTES=JSON.parse(localStorage.getItem('mvr-notes')||'{}')||{}}catch(e){}
 /* Notizen je Lampe: bleiben auf diesem Gerät und hängen an der Kennung (UUID) der Lampe, gelten also auch in anderen Fassungen derselben MVR */
 /* Der frühere Abhak-Status (offen/hängt/adressiert/geprüft) ist entfernt; alte gespeicherte Stände werden gelöscht */
@@ -1659,10 +1659,32 @@ if('serviceWorker' in navigator&&window.isSecureContext&&(SRV_EMB||window.MVRWEB
  el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:60;background:var(--p);border:1px solid var(--l);border-radius:10px;padding:7px 12px;font-size:13px;color:var(--t);box-shadow:0 4px 16px #0006;display:none;align-items:center;gap:10px;white-space:nowrap';
  el.innerHTML='<span id="offt"></span><span style="width:90px;height:6px;border-radius:3px;background:var(--l);overflow:hidden;display:inline-block"><i id="offb" style="display:block;height:100%;width:0;background:var(--a);transition:width .2s"></i></span>';document.body.appendChild(el);
  navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.t!=='mvr-off')return;clearTimeout(el._t);el.style.display='flex';const t=$('#offt'),b=$('#offb');
-  if(d.done){const all=d.ok===d.total;t.textContent=all?(d.upd?'✓ Update gespeichert – läuft offline':'✓ Offline bereit – läuft jetzt ohne Internet'):'⚠ Offline-Speicher unvollständig ('+d.ok+'/'+d.total+') – später mit Internet erneut öffnen';b.style.width='100%';el._t=setTimeout(()=>el.style.display='none',all?5000:12000)}
-  else{t.textContent=(d.upd?'Update wird gespeichert … ':'Für offline speichern … ')+d.n+'/'+d.total;b.style.width=Math.round(d.n/d.total*100)+'%'}})}
+  if(d.done){const all=d.ok===d.total;t.textContent=all?(d.upd?'✓ Update '+(d.ver?d.ver+' ':'')+'geladen':'✓ Offline bereit – läuft jetzt ohne Internet'):''+(d.upd?'⚠ Update unvollständig geladen ('+d.ok+'/'+d.total+') – die bisherige Fassung bleibt':'⚠ Offline-Speicher unvollständig ('+d.ok+'/'+d.total+') – später mit Internet erneut öffnen');b.style.width='100%';el._t=setTimeout(()=>el.style.display='none',all?5000:12000)}
+  else{t.textContent=(d.upd?'Update '+(d.ver?d.ver+' ':'')+'wird geladen … ':'Für offline speichern … ')+d.n+'/'+d.total;b.style.width=Math.round(d.n/d.total*100)+'%'}})}
 /* Offline-Speicher (Service Worker): in der Server-Fassung (MVRSRV) und in der Web-Fassung für GitHub Pages (MVRWEB, von web-bauen.ps1 gesetzt) */
-if((SRV_EMB||window.MVRWEB)&&'serviceWorker' in navigator&&window.isSecureContext){navigator.serviceWorker.register('sw.js').then(r=>{swCheck();const w=r.installing||r.waiting;if(w)w.addEventListener('statechange',()=>{if(w.state==='redundant')SWI.err='Installation abgebrochen';swCheck()})}).catch(e=>{SWI.err=(e&&e.message)||String(e);swCheck()});navigator.serviceWorker.addEventListener('controllerchange',swCheck);setTimeout(swCheck,3000);setTimeout(swCheck,10000)}
+/* Updates nur nach Rückfrage: Eine neue Fassung lädt der Service Worker im Hintergrund und lässt sie warten. Die Seite fragt
+ „Aktualisieren“ / „Später“. Bei „Später“ läuft die bisherige Fassung unverändert weiter, und die Frage kommt bis 5 Uhr morgens
+ nicht wieder (localStorage mvr-updspaet). Selbst aktualisieren geht trotzdem jederzeit: Knopf im Menü (#mupd) und auf der
+ Startseite (#supd), sichtbar solange ein Update wartet. Gefragt wird nur, wenn schon eine Fassung läuft (nicht bei der
+ Erstinstallation), nicht während eines Vorgangs und höchstens 1× je Sitzung. */
+let swAsked=0,swReload=0,swWait=null,swWaitVer='';
+function swVer(w){return new Promise(res=>{try{const ch=new MessageChannel();ch.port1.onmessage=e=>res((e.data||{}).ver||'');w.postMessage({t:'ver'},[ch.port2])}catch(e){res('')}setTimeout(()=>res(''),2000)})}
+function swUpdBtns(){const tx='⬆ Update'+(swWaitVer&&swWaitVer!==VER?' '+swWaitVer:'')+' installieren';for(const s of['#mupd','#supd']){const b=$(s);if(b){b.hidden=!swWait;b.textContent=tx}}}
+async function swAsk(w,hand){if(!w||!navigator.serviceWorker.controller||w.state!=='installed')return;
+ if(swWait!==w){swWait=w;swWaitVer=await swVer(w);swUpdBtns()}
+ if(!hand&&(swAsked||+(localStorage.getItem('mvr-updspaet')||0)>Date.now()))return;
+ if(busy||!$('#cfd').hidden){if(!hand)setTimeout(()=>swAsk(w),4000);return}
+ swAsked=1;const v=swWaitVer,un=unsaved(),p=openList('Update verfügbar','<p>'+(v&&v!==VER?'Version <b>'+esc(v)+'</b>':'Eine neue Fassung')+' des Betrachters ist geladen. Jetzt aktualisieren?</p><p class="sup">Bei „Später“ bleibt die aktuelle Fassung '+esc(VER)+' unverändert. Die Frage kommt erst morgen wieder; selbst aktualisieren geht jederzeit über „Update installieren“ (Menü oder Startseite).</p>'+(un?'<p><b>Achtung:</b> '+un+' geänderte Lampe'+(un>1?'n sind':' ist')+' noch nicht als MVR gespeichert. Beim Aktualisieren gehen diese Änderungen verloren – vorher speichern oder „Später“ wählen.</p>':''),'Aktualisieren');
+ $('#cfno').textContent='Später';
+ if(await p){swReload=1;status('Update wird eingeschaltet …');w.postMessage({t:'skip'})}
+ else{const d=new Date();d.setHours(5,0,0,0);if(d<=new Date())d.setDate(d.getDate()+1);try{localStorage.setItem('mvr-updspaet',String(+d))}catch(e){}status('Update verschoben – Fassung '+VER+' bleibt.')}}
+for(const s of['#mupd','#supd']){const b=$(s);if(b)b.onclick=()=>swAsk(swWait,1)}
+if((SRV_EMB||window.MVRWEB)&&'serviceWorker' in navigator&&window.isSecureContext){const SWC=navigator.serviceWorker;
+ const watch=w=>{if(w)w.addEventListener('statechange',()=>{if(w.state==='redundant'){if(!SWC.controller)SWI.err='Installation abgebrochen';if(swWait===w){swWait=null;swUpdBtns()}}if(w.state==='installed')swAsk(w);swCheck()})};
+ SWC.register('sw.js').then(r=>{swCheck();watch(r.installing);if(r.waiting){watch(r.waiting);swAsk(r.waiting)}r.addEventListener('updatefound',()=>watch(r.installing));
+  let last=Date.now();const chk=()=>{if(Date.now()-last>6e5&&navigator.onLine!==false){last=Date.now();r.update().catch(()=>{})}};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('online',()=>{last=0;chk()})}).catch(e=>{SWI.err=(e&&e.message)||String(e);swCheck()});
+ SWC.addEventListener('controllerchange',()=>{if(swReload){swReload=0;location.reload()}else swCheck()});setTimeout(swCheck,3000);setTimeout(swCheck,10000)}
 try{if(window.isSecureContext&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
 $('#fm').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!curProj||!files.length)return;let n=0;for(const f of files){try{status('Lege „'+f.name+'“ ins Projekt … ('+(n+1)+' von '+files.length+')',10+80*n/files.length);await fAdd(curProj,f.name,await f.arrayBuffer());n++}catch(x){status('„'+f.name+'“ konnte nicht gespeichert werden: '+(x.message||x),null,true);break}}
  if(n===files.length)status(n+' Datei'+(n>1?'en':'')+' hinzugefügt.');showProj(curProj)};
