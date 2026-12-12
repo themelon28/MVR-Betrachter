@@ -1,0 +1,63 @@
+// MVR-Betrachter – Teil von index.html. Alle js/NN-*.js sind klassische Skripte mit gemeinsamem globalem Bereich und werden
+// in der Reihenfolge der Nummern geladen. Code, der schon beim Laden läuft, darf nur Funktionen/Variablen aus DIESER oder FRÜHEREN Dateien
+// verwenden (Funktionen späterer Dateien gibt es dann noch nicht). Innerhalb von Funktionen/Ereignissen ist alles erreichbar.
+// 3D-Darstellung mit three.js: Szene, Kamera, Licht (Abschnitt 3)
+'use strict';
+/* ===== 3. 3D-DARSTELLUNG (three.js) ===== */
+let R,Sc,Cam,Ctl,world,helper,grid,dirty=true,light=false;
+let stkOn=false,STKG=null,STL=[],TV=null; /* Stückelung im 3D / 3D je Traverse (siehe unten) */
+const cssv=n=>getComputedStyle(document.body).getPropertyValue(n).trim();
+/* Helles / dunkles Design: Auswahl wird auf dem Gerät gemerkt */
+let measOn=false,MS={pts:[],g:null,drag:null,skip:0};
+let pivM=null,navWas=false,NOTES={};try{NOTES=JSON.parse(localStorage.getItem('mvr-notes')||'{}')||{}}catch(e){}
+/* Notizen je Lampe: bleiben auf diesem Gerät und hängen an der Kennung (UUID) der Lampe, gelten also auch in anderen Fassungen derselben MVR */
+/* Der frühere Abhak-Status (offen/hängt/adressiert/geprüft) ist entfernt; alte gespeicherte Stände werden gelöscht */
+try{['mvr-check','mvr-clog','mvr-qsadv'].forEach(k=>localStorage.removeItem(k))}catch(e){}
+
+const nkey=f=>(f.uuid||'').toLowerCase(),note=f=>NOTES[nkey(f)]||'';
+
+function setNote(f,t){const k=nkey(f);if(!k)return;t=(t||'').trim();if(t)NOTES[k]=t;else delete NOTES[k];try{localStorage.setItem('mvr-notes',JSON.stringify(NOTES))}catch(e){}}
+function slFill(e){const a=+e.min||0,b=+e.max||100;e.style.setProperty('--fill',((+e.value-a)/(b-a)*100).toFixed(1)+'%')}
+document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('sl'))slFill(e.target)});
+function seg(c){const a=c.querySelector('.on'),g=c.querySelector('.sg');if(!a||!g)return;g.style.width=a.offsetWidth+'px';g.style.transform='translateX('+a.offsetLeft+'px)'}
+function pop(el,on){clearTimeout(el._t);if(on){el.classList.remove('out');el.hidden=false}else if(!el.hidden){el.classList.add('out');el._t=setTimeout(()=>{el.hidden=true;el.classList.remove('out')},160)}}
+const isOpen=el=>!el.hidden&&!el.classList.contains('out');
+let lblOn=false,LB=[],hlOn=true,lgOpen=true,pMore=false,clashN=0,onlyClash=false,undoS=[];try{lblOn=localStorage.getItem('mvr-fid')==='1';hlOn=localStorage.getItem('mvr-hl')!=='0';lgOpen=localStorage.getItem('mvr-lg')!=='0'}catch(e){}
+function setTheme(l,save){light=!!l;document.body.classList.toggle('light',light);const b=document.getElementById('mtheme');if(b)b.textContent=light?'Dunkles Design':'Helles Design';
+ const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=light?'#eef1f5':'#0f1319';
+ if(Sc){Sc.background.set(light?0xe4e8ee:0x0a0d12);if(grid&&grid.userData.gp){const g=new THREE.GridHelper(grid.userData.gp[0],grid.userData.gp[1],light?0x8793a3:0x3a4558,light?0xc3cad4:0x232b38);g.rotation.copy(grid.rotation);g.position.copy(grid.position);g.userData.gp=grid.userData.gp;Sc.remove(grid);grid=g;Sc.add(g)}dirty=true}
+ if(typeof refreshDmx==='function'&&fx&&fx.length)try{refreshDmx()}catch(e){}
+ if(save)try{localStorage.setItem('mvr-theme',light?'light':'dark')}catch(e){}}
+try{light=localStorage.getItem('mvr-theme')==='light'}catch(e){}document.body.classList.toggle('light',light);
+function init3d(groups,onPick,onMiss,onLong,onDouble,onAny){
+ const cv=$('#c');R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.outputColorSpace=THREE.LinearSRGBColorSpace;  /* wie r128: ohne sRGB-Umrechnung */R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ Sc=new THREE.Scene();Sc.background=new THREE.Color(light?0xe4e8ee:0x0a0d12);
+ Cam=new THREE.PerspectiveCamera(45,1,.1,500);Cam.up.set(0,0,1);Cam.position.set(8,-10,6);
+ Sc.add(new THREE.HemisphereLight(0xffffff,0x445566,Math.PI));const dl=new THREE.DirectionalLight(0xffffff,.9*Math.PI);  /* × π: seit r155 physikalische Lichteinheiten, so hell wie mit r128 */dl.position.set(4,-6,10);Sc.add(dl);
+ Ctl=new THREE.OrbitControls(Cam,cv);Ctl.addEventListener('change',()=>dirty=true);
+ world=new THREE.Group();Sc.add(world);
+ const rc=new THREE.Raycaster();let pd=null,lt=0,tap=null;
+ const hitAny=(x,y)=>{const r=cv.getBoundingClientRect();rc.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1),Cam);for(const h of rc.intersectObject(world,true)){let v=true;for(let o=h.object;o;o=o.parent)if(!o.visible){v=false;break}if(v)return h}return null};
+ const pickAt=(x,y)=>{const r=cv.getBoundingClientRect();rc.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1),Cam);const h=rc.intersectObjects(groups(),true)[0];if(!h)return null;let o=h.object;while(o&&o.userData.fid===undefined)o=o.parent;return o?o.userData.fid:null};
+ /* langes Halten auf einer Lampe startet die Mehrfachauswahl */
+ cv.addEventListener('pointerdown',e=>{clearTimeout(lt);pd=e.isPrimary?{x:e.clientX,y:e.clientY,t:Date.now()}:null;if(pd&&onLong){const p=pd;lt=setTimeout(()=>{if(pd!==p)return;const i=pickAt(p.x,p.y);if(i!=null){pd=null;onLong(i)}},550)}});
+ cv.addEventListener('pointermove',e=>{if(pd&&Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>8)clearTimeout(lt)});cv.addEventListener('pointercancel',()=>{clearTimeout(lt);pd=null});cv.addEventListener('contextmenu',e=>e.preventDefault());
+ cv.addEventListener('pointerup',e=>{clearTimeout(lt);const p=pd;pd=null;if(!p||Math.hypot(e.clientX-p.x,e.clientY-p.y)>8||Date.now()-p.t>600)return;
+  if(onAny&&onAny(()=>{const h=hitAny(e.clientX,e.clientY);if(h)return h.point.clone();const q=new THREE.Vector3();return rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-(grid?grid.position.z:0)),q)?q:null}))return;
+  const now=Date.now();if(onDouble&&tap&&now-tap.t<380&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<30){tap=null;onDouble(hitAny(e.clientX,e.clientY));return}tap={x:e.clientX,y:e.clientY,t:now};
+  const i=pickAt(e.clientX,e.clientY);if(i==null){if(onMiss)onMiss();return}onPick(i)});
+ new ResizeObserver(resize).observe($('#view'));resize();new ResizeObserver(()=>{$('#view').style.setProperty('--camh',$('#cams').offsetHeight+'px')}).observe($('#cams'));
+ Ctl.addEventListener('start',pxLow);Ctl.addEventListener('end',pxHigh);
+ (function loop(){requestAnimationFrame(loop);if(dirty){dirty=false;if(stkOn&&(!STKG||STKG.userData.v!==WU.v||STKG.userData.T!==TRS))try{stkBuild()}catch(e){}pxDraw();updLabels();stkLbl()}})()}   // nächstes Bild zuerst anmelden: ein Fehler hält die Schleife nicht an
+function resize(){const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;R.setSize(w,h,false);Cam.aspect=w/h;Cam.updateProjectionMatrix();pxDraw();dirty=true;try{placeMbar()}catch(e){}}
+function clear3d(){pxReset();smpClear();if(world){Sc.remove(world);world.traverse(o=>{if(o.geometry)o.geometry.dispose()});TM.forEach(m=>m.dispose());world=new THREE.Group();Sc.add(world)}if(helper){Sc.remove(helper);helper=null}if(grid){Sc.remove(grid);grid=null}
+ world.traverse(o=>{if(o.geometry)o.geometry.dispose();for(const m of[].concat(o.material||[])){if(m.map)m.map.dispose();m.dispose()}});Sc.remove(world);world=new THREE.Group();Sc.add(world);dirty=true}
+function setWorld(w){pxReset();Sc.remove(world);world=w;Sc.add(w);
+ /* Lagen sind nach dem Laden fest: lokale Matrizen einmal berechnen und einfrieren (spart bei großen Szenen das ständige Neuberechnen) */
+ w.updateMatrixWorld(true);w.traverse(o=>{if(o!==w)o.matrixAutoUpdate=false});WU.w=null;setCam('start')}
+/* Weltmatrizen nur neu rechnen, wenn sich die Lage der ganzen Szene geändert hat (z. B. Drehen um 90°) */
+let WU={w:null,m:new THREE.Matrix4(),v:0},FB=new WeakMap();
+function wUpd(){if(!world)return;world.updateMatrix();if(WU.w!==world||!WU.m.equals(world.matrix)){world.updateMatrixWorld(true);WU.w=world;WU.m.copy(world.matrix);WU.v++}}
+/* Weltquader je Netz zwischenspeichern (gültig, bis sich die Weltmatrizen ändern) */
+function mBox(o){let e=FB.get(o);if(!e||e.v!==WU.v){const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();e={v:WU.v,b:g.boundingBox.isEmpty()?null:g.boundingBox.clone().applyMatrix4(o.matrixWorld)};FB.set(o,e)}return e.b}
+function worldBox(){if(!world)return new THREE.Box3();wUpd();if(WU.wb&&WU.wbv===WU.v&&WU.wbw===world)return WU.wb.clone();const b=new THREE.Box3();world.traverse(o=>{if(o.geometry&&(o.isMesh||o.isLine||o.isPoints)){const x=mBox(o);if(x)b.union(x)}});WU.wb=b;WU.wbv=WU.v;WU.wbw=world;return b.clone()}

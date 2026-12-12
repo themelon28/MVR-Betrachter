@@ -1,0 +1,184 @@
+// MVR-Betrachter – Teil von index.html. Alle js/NN-*.js sind klassische Skripte mit gemeinsamem globalem Bereich und werden
+// in der Reihenfolge der Nummern geladen. Code, der schon beim Laden läuft, darf nur Funktionen/Variablen aus DIESER oder FRÜHEREN Dateien
+// verwenden (Funktionen späterer Dateien gibt es dann noch nicht). Innerhalb von Funktionen/Ereignissen ist alles erreichbar.
+// Modelle vereinfachen, Detailstufen, gebündeltes Zeichnen
+'use strict';
+/* ===== Modelle vereinfachen (nur für die Darstellung) =====
+ Detailreiche Modelle (ab SMP_MIN Dreiecken je Stück oder ab SMP_SUM Dreiecken über alle gleichen Stücke, z. B. Lampen mit Schrauben,
+ Lüftungsgittern, runden Linsen) und zusammengefasste Kleinteile werden für die Anzeige mit meshoptimizer vereinfacht: die Form bleibt
+ (Abweichung höchstens 2 % der Modellgröße und höchstens SMP_DEV = 2 cm in echt, nachgemessen an allen Punkten – die Szene rechnet in Metern), Feinheiten fallen weg. Normalen werden
+ mit Knickwinkel neu berechnet (Kanten bleiben scharf, Rundungen glatt). Die Originale bleiben unverändert – Antippen, Messen, Pläne,
+ Export, Diagnose arbeiten weiter damit. Läuft schrittweise im Hintergrund (Zeitbudget je Schritt); danach wird die Darstellung
+ einmal neu gebündelt. Detailstufe nach Bildschirmgröße (pxLod, bei jedem Bild): wäre die Abweichung eines Stücks auf dem Bildschirm
+ größer als 1 Pixel (nah herangezoomt), wird dort das Original gezeichnet – aus der Nähe sieht man also immer volle Detailtreue,
+ vereinfacht wird nur, was klein/weit weg ist. Abschaltbar im Menü „App & Info“ (localStorage mvr-simp='0'). Ohne Bibliothek (offline, Datei fehlt) bleibt alles wie vorher. */
+let SMPON=localStorage.getItem('mvr-simp')!=='0',SMP=new WeakMap(),SMPQ=[],SMPA=[],SMPT=0,SMPL=null;const SMP_MIN=3000,SMP_SUM=50000,SMP_DEV=0.02;   // Obergrenze der Abweichung in Metern (aus der Nähe zeigt pxLod ohnehin das Original)
+function smpOk(o,g=o.geometry){const m=o.material;return!!(o.isMesh&&!o.isSkinnedMesh&&!o.isInstancedMesh&&!Array.isArray(m)&&g&&g.attributes.position&&!g.morphAttributes.position&&!(g.groups&&g.groups.length>1)&&!(m&&(m.map||m.vertexColors))&&g.drawRange.start===0&&g.drawRange.count===Infinity)}
+function smpGet(o,n=1,g=o.geometry,s){if(!SMPON||!smpOk(o,g))return g;const e=SMP.get(g);if(e)return e===1?g:e;
+ const tri=(g.index?g.index.count:g.attributes.position.count)/3;if(tri<400||(tri<SMP_MIN&&tri*n<SMP_SUM)){SMP.set(g,1);return g}
+ if(!SMPQ.some(q=>q.g===g)){SMPQ.push({g,s:s||o.matrixWorld.getMaxScaleOnAxis()||1});smpRun()}return g}
+function smpRun(){if(SMPT)return;SMPT=setTimeout(async()=>{
+ try{if(!window.MeshoptSimplifier){SMPL=SMPL||lib(['libs/meshopt_simplifier.js','https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_simplifier.js','https://unpkg.com/meshoptimizer@0.22.0/meshopt_simplifier.js']);await SMPL}
+  await MeshoptSimplifier.ready}catch(e){console.warn('Vereinfachen nicht möglich:',e);SMPON=false;SMPQ=[];SMPT=0;return}
+ const t0=performance.now();while(SMPQ.length&&performance.now()-t0<100){const q=SMPQ.shift(),g=q.g;let G=null;try{G=smpMake(g,q.s)}catch(e){console.warn('Vereinfachen:',e)}SMP.set(g,G||1);if(G)SMPA.push(G)}
+ SMPT=0;if(SMPQ.length)smpRun();else pxDirty()},40)}
+function smpMake(g,sc){const P=g.attributes.position,nv=P.count,ix=g.index,ni=ix?ix.count:nv;if(ni%3)return null;
+ // Punkte an gleicher Stelle zusammenfassen – Modelle sind oft je Dreieck/Kante aufgetrennt, sonst ließe sich nichts vereinfachen
+ const map=new Map(),rem=new Uint32Array(nv),pos=[];let k=0;
+ for(let i=0;i<nv;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),key=x+','+y+','+z;let j=map.get(key);if(j===undefined){j=k++;map.set(key,j);pos.push(x,y,z)}rem[i]=j}
+ const I=new Uint32Array(ni);for(let i=0;i<ni;i++)I[i]=rem[ix?ix.getX(i):i];
+ const V=new Float32Array(pos);let lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let i=0;i<V.length;i+=3)for(let a=0;a<3;a++){if(V[i+a]<lo[a])lo[a]=V[i+a];if(V[i+a]>hi[a])hi[a]=V[i+a]}
+ const ext=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])*(sc||1),err=ext>0?Math.min(0.02,SMP_DEV/ext):0.02;   // relativ zur Modellgröße
+ // Die Fehlerangabe von meshoptimizer ist nur eine Schätzung – daher echte Abweichung an Stichproben nachmessen (smpDev)
+ let S=null,n=0,dev=0;for(let a=0,e2=err;a<4;a++,e2/=2.5){const r=MeshoptSimplifier.simplify(I,V,3,Math.max(1200,Math.floor(ni/3*0.08)*3),e2);S=r[0];n=S.length;
+  if(!n||n>ni*0.7)return null;dev=smpDev(V,S,k,SMP_DEV/(sc||1))*(sc||1);if(dev<=SMP_DEV)break;S=null}
+ if(!S)return null;
+ if(!n||n>ni*0.7)return null;   // lohnt nicht
+ // Flächennormalen, dann je Ecke nur die Nachbarflächen mitteln, die weniger als 35° abknicken
+ const nt=n/3,FN=new Float32Array(n),cnt=new Uint32Array(k+1);
+ for(let t=0;t<nt;t++){const a=S[t*3]*3,b=S[t*3+1]*3,c=S[t*3+2]*3,ux=V[b]-V[a],uy=V[b+1]-V[a+1],uz=V[b+2]-V[a+2],wx=V[c]-V[a],wy=V[c+1]-V[a+1],wz=V[c+2]-V[a+2];
+  FN[t*3]=uy*wz-uz*wy;FN[t*3+1]=uz*wx-ux*wz;FN[t*3+2]=ux*wy-uy*wx;for(let c2=0;c2<3;c2++)cnt[S[t*3+c2]+1]++}
+ for(let i=1;i<=k;i++)cnt[i]+=cnt[i-1];const adj=new Uint32Array(n),fill=cnt.slice(0,k);for(let t=0;t<nt;t++)for(let c2=0;c2<3;c2++)adj[fill[S[t*3+c2]]++]=t;
+ const Pa=new Float32Array(n*3),Na=new Float32Array(n*3),len=t=>Math.hypot(FN[t*3],FN[t*3+1],FN[t*3+2])||1,CR=Math.cos(35*Math.PI/180);
+ for(let t=0;t<nt;t++){const l=len(t),fx=FN[t*3]/l,fy=FN[t*3+1]/l,fz=FN[t*3+2]/l;
+  for(let c2=0;c2<3;c2++){const v=S[t*3+c2],o=(t*3+c2)*3;Pa[o]=V[v*3];Pa[o+1]=V[v*3+1];Pa[o+2]=V[v*3+2];let sx=0,sy=0,sz=0;
+   for(let q=cnt[v];q<cnt[v+1];q++){const u=adj[q],lu=len(u);if((FN[u*3]*fx+FN[u*3+1]*fy+FN[u*3+2]*fz)/lu>=CR){sx+=FN[u*3];sy+=FN[u*3+1];sz+=FN[u*3+2]}}
+   const s=Math.hypot(sx,sy,sz)||1;Na[o]=sx/s;Na[o+1]=sy/s;Na[o+2]=sz/s}}
+ const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(Pa,3));G.setAttribute('normal',new THREE.BufferAttribute(Na,3));G.computeBoundingSphere();G.userData.smp=ni/3;G.userData.dev=Math.max(dev*1.25,0.0005);G.userData.src=g;G.userData.sc=sc||1;return G}   // mit Sicherheitszuschlag
+/* Größter Abstand ALLER Original-Punkte zur nächsten Fläche der vereinfachten Fassung (Geometrie-Einheiten). Flächen liegen in einem
+ Raster; je Punkt werden nur Flächen in den Nachbarzellen geprüft. Liegt keine Fläche näher als R, ist die Abweichung zu groß → Infinity. */
+function smpDev(V,S,k,R){const nt=S.length/3,lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];
+ for(let i=0;i<k*3;i+=3)for(let a=0;a<3;a++){const v=V[i+a];if(v<lo[a])lo[a]=v;if(v>hi[a])hi[a]=v}
+ const ext=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2],1e-9),h=Math.max(R,ext/64),N=[0,1,2].map(a=>Math.floor((hi[a]-lo[a])/h)+1),cell=(a,v)=>Math.min(N[a]-1,Math.max(0,Math.floor((v-lo[a])/h)));
+ const grid=new Map();for(let t=0;t<nt;t++){const A=S[t*3]*3,B=S[t*3+1]*3,C=S[t*3+2]*3,c0=[],c1=[];
+  for(let a=0;a<3;a++){c0[a]=cell(a,Math.min(V[A+a],V[B+a],V[C+a]));c1[a]=cell(a,Math.max(V[A+a],V[B+a],V[C+a]))}
+  for(let x=c0[0];x<=c1[0];x++)for(let y=c0[1];y<=c1[1];y++)for(let z=c0[2];z<=c1[2];z++){const key=x+N[0]*(y+N[1]*z);let L=grid.get(key);if(!L)grid.set(key,L=[]);L.push(t)}}
+ const T=new THREE.Triangle(),p=new THREE.Vector3(),q=new THREE.Vector3(),seen=new Int32Array(nt).fill(-1),r=Math.ceil(R/h),R2=R*R;let mx=0;
+ for(let i=0;i<k;i++){p.set(V[i*3],V[i*3+1],V[i*3+2]);const cx=cell(0,p.x),cy=cell(1,p.y),cz=cell(2,p.z);let best=1/0;
+  for(let x=Math.max(0,cx-r);x<=Math.min(N[0]-1,cx+r)&&best>mx;x++)for(let y=Math.max(0,cy-r);y<=Math.min(N[1]-1,cy+r)&&best>mx;y++)for(let z=Math.max(0,cz-r);z<=Math.min(N[2]-1,cz+r)&&best>mx;z++){
+   const L=grid.get(x+N[0]*(y+N[1]*z));if(!L)continue;
+   for(const t of L){if(seen[t]===i)continue;seen[t]=i;const A=S[t*3]*3,B=S[t*3+1]*3,C=S[t*3+2]*3;T.a.set(V[A],V[A+1],V[A+2]);T.b.set(V[B],V[B+1],V[B+2]);T.c.set(V[C],V[C+1],V[C+2]);
+    T.closestPointToPoint(p,q);const d=q.distanceToSquared(p);if(d<best){best=d;if(d<=mx)break}}}
+  if(best>R2)return Infinity;if(best>mx)mx=best}
+ return Math.sqrt(mx)}
+function smpClear(){SMPA.forEach(G=>G.dispose());SMPA=[];SMP=new WeakMap();SMPQ=[]}
+function smpTxt(){const b=$('#msimp');if(b)b.textContent='Modelle vereinfachen: '+(SMPON?'an':'aus')}
+let PXL=[],PXLOD=true;   // Stücke mit vereinfachter Fassung; PXLOD=false erzwingt die vereinfachte Fassung (nur für Tests/Vergleichsbilder)
+function pxLod(){if(!PXL.length||!world)return;const c=Cam.getWorldPosition(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(world.matrixWorld).invert()),
+ k=R.domElement.height/(2*Math.tan(Cam.fov*Math.PI/360)),full=(dev,d)=>PXLOD&&dev*k/Math.max(d,1e-3)>1;   // Abweichung in Pixeln > 1 → Original
+ for(const e of PXL){if(e.I){const A=e.A,n=e.n,I=e.I,F=e.F;let ch=false;
+   for(let i=0;i<n;i++){const j=i*16,x=e.neg?-A[j+12]:A[j+12],f=full(e.dev,Math.hypot(x-c.x,A[j+13]-c.y,A[j+14]-c.z)-e.r)?1:0;if(e.near[i]!==f){e.near[i]=f;ch=true}}
+   if(ch){const a=I.instanceMatrix.array,b=F.instanceMatrix.array;let ni=0,nf=0;for(let i=0;i<n;i++){const s=A.subarray(i*16,i*16+16);if(e.near[i])b.set(s,16*nf++);else a.set(s,16*ni++)}
+    I.count=ni;F.count=nf;I.instanceMatrix.needsUpdate=F.instanceMatrix.needsUpdate=true}}
+  else{const g=full(e.dev,e.box.distanceToPoint(c))?e.g0:e.G;if(e.P.geometry!==g)e.P.geometry=g}}}
+/* ===== Schnelle 3D-Darstellung =====
+ Die Originalnetze aus der MVR bleiben unverändert im Speicher – Antippen, Messen, Pläne, Traversen-Erkennung, Bereich usw. arbeiten weiter genau damit.
+ Gezeichnet werden aber gebündelte Stellvertreter: gleiche Geometrie + gleiches Aussehen → ein InstancedMesh (ein Zeichenaufruf für alle),
+ kleine Einzelteile je Aussehen und Layer → zusammengefasst. Jede Lage/Drehung wird 1:1 aus der Weltmatrix des Originals übernommen. */
+let PXR=null,PXD=true,PXON=true,PXT=0,PXC={inst:new Map(),one:new Map(),mrg:new Map()},PXK=new WeakMap(),PXO=new WeakMap(),PXM=new Map();
+const pxF=new THREE.Matrix4().makeScale(-1,1,1);
+function pxDirty(){PXD=true;dirty=true}
+function pxKey(m){if(!m)return'0';let k=PXK.get(m);if(k)return k;
+ k=m.type+'|'+(m.color?m.color.getHex():'')+'|'+(m.emissive?m.emissive.getHex():'')+'|'+m.roughness+'|'+m.metalness+'|'+m.side+'|'+(m.vertexColors?1:0)+'|'+(m.flatShading?1:0)+'|'+(m.wireframe?1:0)+'|'+(m.map?m.map.uuid:'')+'|'+m.opacity+'|'+m.transparent;
+ PXK.set(m,k);if(!PXM.has(k))PXM.set(k,m);return k}
+function pxFree(p){const g0=p.userData.g0;if(g0)g0.dispose();if(p.geometry!==g0)p.geometry.dispose()}
+function pxReset(){PXO=new WeakMap();PXL=[];if(PXR&&PXR.parent)PXR.parent.remove(PXR);PXC.inst.forEach(I=>I.dispose());PXC.mrg.forEach(L=>L.forEach(e=>e.parts.forEach(pxFree)));PXC={inst:new Map(),one:new Map(),mrg:new Map()};PXM=new Map();PXR=null;PXD=true;PXT=0}
+const pxMergeable=o=>{if(!o.isMesh||o.isSkinnedMesh||o.isInstancedMesh||Array.isArray(o.material))return false;const g=o.geometry,m=o.material;
+ return!!(g&&g.attributes.position&&g.attributes.normal&&!g.morphAttributes.position&&g.drawRange.start===0&&g.drawRange.count===Infinity&&!(m&&m.vertexColors))};
+function pxMerge(list,inv){let nv=0,ni=0;for(const o of list){const g=o.geometry,n=g.attributes.position.count;nv+=n;ni+=g.index?g.index.count:n}
+ const Pa=new Float32Array(nv*3),Na=new Float32Array(nv*3),Ia=nv>65535?new Uint32Array(ni):new Uint16Array(ni),M=new THREE.Matrix4(),NM=new THREE.Matrix3(),v=new THREE.Vector3();let vo=0,io=0;
+ for(const o of list){const g=o.geometry,pa=g.attributes.position,na=g.attributes.normal,n=pa.count,ix=g.index;M.multiplyMatrices(inv,o.matrixWorld);NM.getNormalMatrix(M);const neg=M.determinant()<0;
+  for(let i=0;i<n;i++){const j=(vo+i)*3;v.fromBufferAttribute(pa,i).applyMatrix4(M);Pa[j]=v.x;Pa[j+1]=v.y;Pa[j+2]=v.z;v.fromBufferAttribute(na,i).applyMatrix3(NM).normalize();Na[j]=v.x;Na[j+1]=v.y;Na[j+2]=v.z}
+  const c=ix?ix.count:n;for(let i=0;i+2<c;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,d=ix?ix.getX(i+2):i+2;Ia[io++]=a+vo;if(neg){Ia[io++]=d+vo;Ia[io++]=b+vo}else{Ia[io++]=b+vo;Ia[io++]=d+vo}}vo+=n}
+ const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(Pa,3));G.setAttribute('normal',new THREE.BufferAttribute(Na,3));G.setIndex(new THREE.BufferAttribute(Ia.subarray(0,io),1));G.computeBoundingSphere();return G}
+function pxSync(){PXD=false;PXL=[];if(!world)return;if(!PXR){PXR=new THREE.Group();PXR.matrixAutoUpdate=false;PXR.name='pxr'}if(PXR.parent!==Sc)Sc.add(PXR);
+ wUpd();const inv=new THREE.Matrix4().copy(world.matrixWorld).invert(),B=new Map(),M=new THREE.Matrix4(),used=new Set(),tc=g=>(g.index?g.index.count:g.attributes.position?g.attributes.position.count:0)/3;let tri=0;
+ (function rec(o,ly){if(!o.visible)return;if(o.userData.layer!=null)ly=o.userData.layer;
+  if((o.isMesh||o.isLine||o.isPoints)&&o.geometry){let e=PXO.get(o);const ma=o.material;
+   if(!e||e.ma!==ma||e.g!==o.geometry){const mk=Array.isArray(ma)?ma.map(pxKey).join(','):pxKey(ma),neg=o.matrixWorld.determinant()<0;e={ma,g:o.geometry,mk,neg,k:(o.isMesh?'m':o.isLineSegments?'s':o.isLine?'l':'p')+o.geometry.uuid+'#'+mk+(neg?'-':'+')};PXO.set(o,e)}
+   let b=B.get(e.k);if(!b)B.set(e.k,b={g:o.geometry,mk:e.mk,neg:e.neg,l:[],ly});b.l.push(o)}
+  const c=o.children;for(let i=0;i<c.length;i++)rec(c[i],ly)})(world,'');
+ const mats=b=>{const a=b.mk.split(',').map(k=>PXM.get(k));return a.length>1?a:a[0]},MG=new Map();
+ B.forEach((b,k)=>{const o0=b.l[0],n=b.l.length,nv=o0.geometry.attributes.position?o0.geometry.attributes.position.count:0,mg=pxMergeable(o0)&&n*nv<=24000&&(n<=8||nv<=60),G=mg?o0.geometry:smpGet(o0,n);tri+=tc(G)*n;
+  if(mg){for(const o of b.l){const mk=b.mk+'|'+b.ly;let g=MG.get(mk);if(!g)MG.set(mk,g={mk:b.mk,l:[]});g.l.push(o)}return}
+  if(n>1&&o0.isMesh&&!o0.isSkinnedMesh){let I=PXC.inst.get(k);if(!I||I.userData.cap<n){if(I){PXR.remove(I);I.dispose()}I=new THREE.InstancedMesh(G,mats(b),n);I.userData.cap=n;I.frustumCulled=false;if(b.neg){I.matrixAutoUpdate=false;I.matrix.copy(pxF)}PXC.inst.set(k,I);PXR.add(I)}
+   I.material=mats(b);if(I.geometry!==G)I.geometry=G;I.count=n;const a=I.instanceMatrix.array;for(let i=0;i<n;i++){M.multiplyMatrices(inv,b.l[i].matrixWorld);if(b.neg)M.premultiply(pxF);M.toArray(a,i*16)}I.instanceMatrix.needsUpdate=true;I.visible=true;used.add(I);
+   if(G!==b.g){const kf=k+'|voll';let F=PXC.inst.get(kf);if(!F||F.userData.cap<n){if(F){PXR.remove(F);F.dispose()}F=new THREE.InstancedMesh(b.g,mats(b),n);F.userData.cap=n;F.frustumCulled=false;if(b.neg){F.matrixAutoUpdate=false;F.matrix.copy(pxF)}PXC.inst.set(kf,F);PXR.add(F)}
+    F.material=mats(b);F.count=0;F.visible=true;used.add(F);if(!b.g.boundingSphere)b.g.computeBoundingSphere();const bs=b.g.boundingSphere;
+    PXL.push({I,F,n,A:a.slice(0,n*16),neg:b.neg,r:(bs.radius+bs.center.length())*o0.matrixWorld.getMaxScaleOnAxis(),dev:G.userData.dev||0,near:new Uint8Array(n).fill(2)})}
+   return}
+  for(const o of b.l){let P=PXC.one.get(o.id);if(!P){P=new o.constructor(G,o.material);P.matrixAutoUpdate=false;PXC.one.set(o.id,P);PXR.add(P)}if(P.geometry!==G)P.geometry=G;P.material=o.material;P.matrix.multiplyMatrices(inv,o.matrixWorld);P.matrixWorldNeedsUpdate=true;P.visible=true;used.add(P);
+   if(G!==o.geometry){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();PXL.push({P,G,g0:o.geometry,box:o.geometry.boundingBox.clone().applyMatrix4(P.matrix),dev:G.userData.dev||0})}}});
+ MG.forEach((g,mk)=>{const parts=[];let cur=[],cv=0;for(const o of g.l){const n=o.geometry.attributes.position.count;if(cv+n>250000&&cur.length){parts.push(cur);cur=[];cv=0}cur.push(o);cv+=n}if(cur.length)parts.push(cur);
+  const sig=g.l.map(o=>o.id).join(','),L=PXC.mrg.get(mk)||[];let e=L.find(x=>x.sig===sig);
+  if(!e){e={sig,parts:parts.map(p=>{const m=new THREE.Mesh(pxMerge(p,inv),PXM.get(g.mk));m.userData.g0=m.geometry;m.matrixAutoUpdate=false;PXR.add(m);return m})};L.unshift(e);while(L.length>3){const x=L.pop();x.parts.forEach(p=>{PXR.remove(p);pxFree(p)})}PXC.mrg.set(mk,L)}
+  else{L.splice(L.indexOf(e),1);L.unshift(e)}
+  e.parts.forEach(p=>{p.material=PXM.get(g.mk);const g0=p.userData.g0,G=smpGet(p,1,g0,1);if(p.geometry!==G)p.geometry=G;p.visible=true;used.add(p);
+   if(G!==g0){if(!g0.boundingBox)g0.computeBoundingBox();PXL.push({P:p,G,g0,box:g0.boundingBox,dev:G.userData.dev||0})}})});
+ PXR.children.forEach(c=>{if(!used.has(c))c.visible=false});PXT=tri}
+function pxDraw(){const W=world;let det=null;
+ if(PXON&&W&&W.parent===Sc){try{if(PXD)pxSync();pxLod();det=W}catch(e){console.error('Schnelle Darstellung aus:',e);PXON=false;if(PXR)PXR.visible=false}}
+ if(det){Sc.remove(W);PXR.matrix.copy(W.matrixWorld);PXR.matrixWorldNeedsUpdate=true;PXR.visible=true}
+ try{R.render(Sc,Cam)}finally{if(det)Sc.add(det)}}
+/* Beim Drehen/Zoomen großer Szenen auf hochauflösenden Displays kurz mit einfacher Pixeldichte zeichnen – beim Loslassen wieder scharf */
+let pxLoT=0,pxIsLo=false;const pxDpr=()=>Math.min(devicePixelRatio||1,2);
+function pxLow(){clearTimeout(pxLoT);if(!pxIsLo&&PXT>1500000&&pxDpr()>1.2){pxIsLo=true;R.setPixelRatio(1);resize()}}
+function pxHigh(){clearTimeout(pxLoT);if(pxIsLo)pxLoT=setTimeout(()=>{pxIsLo=false;R.setPixelRatio(pxDpr());resize()},180)}
+let pendFit=false,lastAll=false,curPre;
+const wide=()=>matchMedia('(min-width:700px) and (min-height:500px)').matches;
+function fit(all,pre){lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
+ const P=[],BX=[],t=new THREE.Vector3(),seen=new Set(),
+ add=B=>{BX.push(B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z)},
+ meshes=(root,fn)=>{(function rec(o){if(!o.visible)return;if(o.isMesh&&o.geometry){const b=mBox(o);if(b)fn(o,b)}const c=o.children;for(let i=0;i<c.length;i++)rec(c[i])})(root)};
+ if(all||!fx.length)meshes(world,(o,B)=>add(B));
+ else{ // nur die Geräte; dazu Szenenteile (z. B. Traversen), die innerhalb des Geräte-Bereichs liegen – Böden/Hallen werden ignoriert
+  fx.forEach(f=>meshes(f.g,(o,B)=>{seen.add(o);add(B)}));
+  const fb=new THREE.Box3();for(let i=0;i<BX.length;i+=6){fb.expandByPoint(t.set(BX[i],BX[i+1],BX[i+2]));fb.expandByPoint(t.set(BX[i+3],BX[i+4],BX[i+5]))}const E=fb.clone().expandByVector(fb.getSize(new THREE.Vector3()).multiplyScalar(.25)).expandByScalar(.5);
+  meshes(world,(o,B)=>{if(!seen.has(o)&&E.containsBox(B))add(B)})}
+ if(!BX.length){const w=worldBox();if(w.isEmpty())return;add(w)}
+ /* Eckpunkte aller Quader; bei sehr vielen nur die äußeren behalten (Rahmen bleibt gleich, Rechnung viel schneller) */
+ const nb=BX.length/6,cx=(i,k)=>BX[i*6+(k&1?3:0)],cy=(i,k)=>BX[i*6+1+(k&2?3:0)],cz=(i,k)=>BX[i*6+2+(k&4?3:0)];
+ if(nb*8<=6000){for(let i=0;i<nb;i++)for(let k=0;k<8;k++)P.push(new THREE.Vector3(cx(i,k),cy(i,k),cz(i,k)))}
+ else{const mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];for(let i=0;i<BX.length;i+=6)for(let a=0;a<3;a++){if(BX[i+a]<mn[a])mn[a]=BX[i+a];if(BX[i+3+a]>mx[a])mx[a]=BX[i+3+a]}
+  const N=96,sc=[0,1,2].map(a=>N/((mx[a]-mn[a])||1)),q=(v,a)=>Math.min(N-1,Math.max(0,Math.floor((v-mn[a])*sc[a]))),V=new Float64Array(6*N*N),I=new Int32Array(6*N*N).fill(-1);
+  const put=(s,c,v,id)=>{const j=s*N*N+c;if(I[j]<0||(s&1?v>V[j]:v<V[j])){V[j]=v;I[j]=id}};
+  for(let i=0;i<nb;i++)for(let k=0;k<8;k++){const px=cx(i,k),py=cy(i,k),pz=cz(i,k),x=q(px,0),y=q(py,1),z=q(pz,2),id=i*8+k;put(0,y*N+z,px,id);put(1,y*N+z,px,id);put(2,x*N+z,py,id);put(3,x*N+z,py,id);put(4,x*N+y,pz,id);put(5,x*N+y,pz,id)}
+  const ks=new Set();I.forEach(id=>{if(id>=0)ks.add(id)});ks.forEach(id=>{const i=id>>3,k=id&7;P.push(new THREE.Vector3(cx(i,k),cy(i,k),cz(i,k)))})}
+ const bb=new THREE.Box3().setFromPoints(P),s=bb.getSize(new THREE.Vector3()),r=Math.max(s.length()/2,.5),c=bb.getCenter(new THREE.Vector3()),
+ wb=worldBox(),rw=wb.isEmpty()?r:Math.max(wb.getSize(new THREE.Vector3()).length()/2,r);
+ if(grid)Sc.remove(grid);
+ const m=Math.max(s.x,s.y)*1.3,stp=m>200?10:m>40?5:m>12?2:1,sz=Math.max(10,Math.ceil(m/stp)*stp);
+ grid=new THREE.GridHelper(sz,sz/stp,light?0x8793a3:0x3a4558,light?0xc3cad4:0x232b38);grid.userData.gp=[sz,sz/stp];grid.rotation.x=Math.PI/2;grid.position.set(c.x,c.y,Math.min(0,bb.min.z));Sc.add(grid);
+ pendFit=!$('#view').clientWidth;resize();
+ const tv=Math.tan(THREE.MathUtils.degToRad(Cam.fov/2)),th=tv*Cam.aspect,Z=new THREE.Vector3(0,0,1),
+ frame=(az,el)=>{const fwd=new THREE.Vector3(-Math.cos(el)*Math.sin(az),Math.cos(el)*Math.cos(az),-Math.sin(el)),right=new THREE.Vector3().crossVectors(fwd,Z).normalize(),up=new THREE.Vector3().crossVectors(right,fwd);
+  return{fwd,right,up,dist:cc=>P.reduce((q,p)=>{t.copy(p).sub(cc);return Math.max(q,Math.abs(t.dot(right))/th-t.dot(fwd),Math.abs(t.dot(up))/tv-t.dot(fwd))},0)*1.06}};
+ let best=null;if(pre)best={f:frame(pre[0],pre[1])};else for(let k=0;k<8;k++){const f=frame(k*Math.PI/4,.66),d=f.dist(c);if(!best||d<best.d)best={f,d}}
+ const{fwd,right,up,dist}=best.f;
+ Cam.near=AR?r:r/200;Cam.far=Math.max(r*60,rw*30)*(AR?30:1);Cam.updateProjectionMatrix();Ctl.minDistance=r/60;Ctl.maxDistance=rw*15*(AR?40:1);
+ for(let k=0;k<4;k++){const d=dist(c);Cam.position.copy(c).addScaledVector(fwd,-d);Cam.lookAt(c);Cam.updateMatrixWorld(true);
+  let x0=9,x1=-9,y0=9,y1=-9;P.forEach(p=>{t.copy(p).project(Cam);x0=Math.min(x0,t.x);x1=Math.max(x1,t.x);y0=Math.min(y0,t.y);y1=Math.max(y1,t.y)});
+  c.addScaledVector(right,(x0+x1)/2*d*th).addScaledVector(up,(y0+y1)/2*d*tv)}
+ Cam.position.copy(c).addScaledVector(fwd,-dist(c));Ctl.target.copy(c);Cam.lookAt(c);Ctl.update();dirty=true}
+let fly=0;
+function flyTo(c,dist,ms,nd){cancelAnimationFrame(fly);const t0=performance.now(),a=Ctl.target.clone(),off=Cam.position.clone().sub(a),d0=off.length()||1,dir0=off.divideScalar(d0),d1=dist||d0,T=ms||700,q=nd?new THREE.Quaternion().setFromUnitVectors(dir0,nd):null,qi=new THREE.Quaternion(),dir=dir0.clone();
+ const step=now=>{let k=Math.min(1,Math.max(0,(now-t0)/T));k=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;Ctl.target.lerpVectors(a,c,k);if(q)dir.copy(dir0).applyQuaternion(qi.set(0,0,0,1).slerp(q,k));Cam.position.copy(Ctl.target).addScaledVector(dir,d0+(d1-d0)*k);Cam.lookAt(Ctl.target);Ctl.update();dirty=true;if(k<1)fly=requestAnimationFrame(step)};
+ fly=requestAnimationFrame(step)}
+/* Drehpunkt: Doppeltippen auf Lampe, Traverse oder Objekt – die Ansicht dreht danach um diesen Punkt */
+function setPivot(c){flyTo(c,0,380);if(pivM)Sc.remove(pivM);pivM=new THREE.Mesh(new THREE.SphereGeometry(Math.max(Cam.position.distanceTo(c)*.012,.02),16,12),new THREE.MeshBasicMaterial({color:0xffb000,depthTest:false,transparent:true,opacity:.9}));pivM.renderOrder=99;pivM.position.copy(c);Sc.add(pivM);clearTimeout(setPivot.t);setPivot.t=setTimeout(()=>{if(pivM){Sc.remove(pivM);pivM=null;dirty=true}},1600);dirty=true;$('#pivr').hidden=false;toast('Drehpunkt gesetzt – ⟲ oben setzt ihn zurück.')}
+$('#pivr').onclick=()=>{if(!world)return;wUpd();const b=new THREE.Box3();(lastAll?[world]:fx.filter(shown).map(f=>f.g)).forEach(g=>b.expandByObject(g));if(b.isEmpty())b.setFromObject(world);cancelAnimationFrame(fly);if(pivM){Sc.remove(pivM);pivM=null}
+ /* Kamera bleibt exakt stehen: der Drehpunkt wandert nur auf der Blickachse zu der Stelle, die der Mitte des Rigs am nächsten liegt */
+ if(!b.isEmpty()){const d=Ctl.target.clone().sub(Cam.position).normalize(),t=Math.max(b.getCenter(new THREE.Vector3()).sub(Cam.position).dot(d),(Ctl.minDistance||0)+.5,.5);Ctl.target.copy(Cam.position).addScaledVector(d,t);Ctl.update()}$('#pivr').hidden=true;dirty=true;toast('Drehpunkt zurückgesetzt – die Kamera bleibt, wo sie ist.')};
+/* freie Sicht beim Heranzoomen: liegt ein Vorhang, eine Traverse oder eine andere Lampe zwischen Kamera und Lampe, wird eine Blickrichtung ohne Hindernis gesucht */
+function freeDir(c,d,g,r){try{const cur=Cam.position.clone().sub(Ctl.target).normalize(),M=[],own=new Set(),sph=new THREE.Sphere(c,d),bb=new THREE.Box3();g.traverse(o=>own.add(o));wUpd();
+  world.traverse(o=>{if(!o.isMesh||own.has(o)||!o.geometry)return;for(let p=o;p;p=p.parent)if(!p.visible)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();if(o.geometry.boundingBox.isEmpty())return;bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);if(bb.intersectsSphere(sph))M.push(o)});
+  const rc=new THREE.Raycaster(),o0=new THREE.Vector3(),free=v=>{o0.copy(c).addScaledVector(v,r);rc.set(o0,v);rc.near=0;rc.far=Math.max(d-r,.1);return!rc.intersectObjects(M,false).length};
+  if(!M.length||free(cur))return null;const az=Math.atan2(cur.y,cur.x),el=Math.asin(Math.max(-1,Math.min(1,cur.z)));
+  for(const e of[el,.35,.8,-.25,1.2])for(const da of[0,.45,-.45,.9,-.9,1.4,-1.4,2,-2,2.6,-2.6,Math.PI]){if(e===el&&!da)continue;const v=new THREE.Vector3(Math.cos(az+da)*Math.cos(e),Math.sin(az+da)*Math.cos(e),Math.sin(e));if(free(v))return v}}catch(e){}
+ return null}
+function mark3d(g,focus,zoom){if(helper){Sc.remove(helper);helper=null}
+ if(g){g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(g);if(b.isEmpty()){const p=new THREE.Vector3().setFromMatrixPosition(g.matrixWorld);b.set(p.clone().addScalar(-.15),p.clone().addScalar(.15))}
+  const c=b.getCenter(new THREE.Vector3()),r=Math.max(b.getSize(new THREE.Vector3()).length()/2,.2);b.expandByScalar(.08);helper=new THREE.Box3Helper(b,0xffb000);Sc.add(helper);
+  if(focus){const d=zoom?Math.max(r*6.5/Math.min(1,Cam.aspect||1),3,(Ctl.minDistance||0)*1.5):0;flyTo(c,d,zoom?750:350,zoom?freeDir(c,d,g,r):null)}}
+ dirty=true}
+
