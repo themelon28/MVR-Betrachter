@@ -157,6 +157,14 @@ function pxDraw(){const W=world;let det=null;
 let pxLoT=0,pxIsLo=false;const pxDpr=()=>Math.min(devicePixelRatio||1,2);
 function pxLow(){clearTimeout(pxLoT);pxHold=true;pxSum=pxCnt=0;if(!pxIsLo&&PXT>1500000&&pxDpr()>1.2){pxIsLo=true;R.setPixelRatio(1);resize()}}
 function pxHigh(){clearTimeout(pxLoT);pxHold=false;pxMove();if(pxIsLo)pxLoT=setTimeout(()=>{pxIsLo=false;R.setPixelRatio(pxDpr());resize()},180)}
+/* Heranzoomen ohne Ende: kurz vor dem Drehpunkt springt dieser auf das, was dahinter in Blickrichtung liegt (die Kamera bleibt dabei stehen) –
+ so geht es immer weiter, auch durch Teile hindurch. Die Schnittebene vorn wandert mit, damit nahe Teile nicht abgeschnitten werden. */
+let ZM={t:.35,near:.1,last:0,ray:0};
+function zmChange(){if(AR||!world)return;let d=Cam.position.distanceTo(Ctl.target);
+ if(pxHold&&d<ZM.t&&d<ZM.last-1e-6){const dir=Cam.getWorldDirection(new THREE.Vector3()),now=performance.now();let h=0;
+  if(now-ZM.ray>200){ZM.ray=now;const rc=new THREE.Raycaster(Cam.position.clone(),dir);for(const x of rc.intersectObject(world,true)){let v=true;for(let o=x.object;o;o=o.parent)if(!o.visible){v=false;break}if(v){h=x.distance;break}}}
+  d=Math.max(ZM.t*1.5,h);Ctl.target.copy(Cam.position).addScaledVector(dir,d)}
+ ZM.last=d;const n=Math.min(ZM.near,Math.max(d/50,.01));if(Math.abs(Cam.near-n)>n*.1){Cam.near=n;Cam.updateProjectionMatrix()}}
 let pendFit=false,lastAll=false,curPre;
 const wide=()=>matchMedia('(min-width:700px) and (min-height:500px)').matches;
 function fit(all,pre){lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
@@ -189,7 +197,7 @@ function fit(all,pre){lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
   return{fwd,right,up,dist:cc=>P.reduce((q,p)=>{t.copy(p).sub(cc);return Math.max(q,Math.abs(t.dot(right))/th-t.dot(fwd),Math.abs(t.dot(up))/tv-t.dot(fwd))},0)*1.06}};
  let best=null;if(pre)best={f:frame(pre[0],pre[1])};else for(let k=0;k<8;k++){const f=frame(k*Math.PI/4,.66),d=f.dist(c);if(!best||d<best.d)best={f,d}}
  const{fwd,right,up,dist}=best.f;
- Cam.near=AR?r:r/200;Cam.far=Math.max(r*60,rw*30)*(AR?30:1);Cam.updateProjectionMatrix();Ctl.minDistance=r/60;Ctl.maxDistance=rw*15*(AR?40:1);
+ Cam.near=AR?r:r/200;Cam.far=Math.max(r*60,rw*30)*(AR?30:1);Cam.updateProjectionMatrix();Ctl.minDistance=.01;ZM={t:Math.min(.35,r/15),near:r/200,last:0,ray:0};Ctl.maxDistance=rw*15*(AR?40:1);
  for(let k=0;k<4;k++){const d=dist(c);Cam.position.copy(c).addScaledVector(fwd,-d);Cam.lookAt(c);Cam.updateMatrixWorld(true);
   let x0=9,x1=-9,y0=9,y1=-9;P.forEach(p=>{t.copy(p).project(Cam);x0=Math.min(x0,t.x);x1=Math.max(x1,t.x);y0=Math.min(y0,t.y);y1=Math.max(y1,t.y)});
   c.addScaledVector(right,(x0+x1)/2*d*th).addScaledVector(up,(y0+y1)/2*d*tv)}
