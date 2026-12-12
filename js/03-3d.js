@@ -19,11 +19,15 @@ const nkey=f=>(f.uuid||'').toLowerCase(),note=f=>NOTES[nkey(f)]||'';
 function setNote(f,t){const k=nkey(f);if(!k)return;t=(t||'').trim();if(t)NOTES[k]=t;else delete NOTES[k];try{localStorage.setItem('mvr-notes',JSON.stringify(NOTES))}catch(e){}}
 function slFill(e){const a=+e.min||0,b=+e.max||100;e.style.setProperty('--fill',((+e.value-a)/(b-a)*100).toFixed(1)+'%')}
 document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('sl'))slFill(e.target)});
-function seg(c){const a=c.querySelector('.on'),g=c.querySelector('.sg');if(!a||!g)return;g.style.width=a.offsetWidth+'px';g.style.transform='translateX('+a.offsetLeft+'px)'}
+/* gleitende Markierung; war der Umschalter unsichtbar (z. B. Patch-Sortierung auf einem anderen Reiter), springt sie ohne Animation an ihren Platz statt aus der Ecke heranzuwachsen */
+function seg(c){const a=c.querySelector('.on'),g=c.querySelector('.sg');if(!a||!g)return;if(!a.offsetWidth){g._hid=true;return}
+ const jump=g._hid!==false;g._hid=false;if(jump)g.style.transition='none';g.style.width=a.offsetWidth+'px';g.style.transform='translateX('+a.offsetLeft+'px)';if(jump){void g.offsetWidth;g.style.transition=''}}
 function pop(el,on){clearTimeout(el._t);if(on){el.classList.remove('out');el.hidden=false}else if(!el.hidden){el.classList.add('out');el._t=setTimeout(()=>{el.hidden=true;el.classList.remove('out')},160)}}
 const isOpen=el=>!el.hidden&&!el.classList.contains('out');
-let lblOn=false,LB=[],hlOn=true,lgOpen=true,pMore=false,clashN=0,onlyClash=false,undoS=[];try{lblOn=localStorage.getItem('mvr-fid')==='1';hlOn=localStorage.getItem('mvr-hl')!=='0';lgOpen=localStorage.getItem('mvr-lg')!=='0'}catch(e){}
-function setTheme(l,save){light=!!l;document.body.classList.toggle('light',light);const b=document.getElementById('mtheme');if(b)b.textContent=light?'Dunkles Design':'Helles Design';
+/* PC = Maus und kein App-Gerät; dort sind manche Voreinstellungen anders (Legende offen, Reiter „Traversen“ an). Gemerkte Einstellungen gehen immer vor. */
+const PC=!window.AndroidBridge&&matchMedia('(pointer:fine) and (hover:hover)').matches;
+let lblOn=false,LB=[],hlOn=true,lgOpen=PC,pMore=false,clashN=0,onlyClash=false,undoS=[];try{lblOn=localStorage.getItem('mvr-fid')==='1';hlOn=localStorage.getItem('mvr-hl')!=='0';const g=localStorage.getItem('mvr-lg');if(g)lgOpen=g!=='0'}catch(e){}
+function setTheme(l,save){light=!!l;document.body.classList.toggle('light',light);if(typeof mRef==='function')mRef();
  const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=light?'#eef1f5':'#0f1319';
  if(Sc){Sc.background.set(light?0xe4e8ee:0x0a0d12);if(grid&&grid.userData.gp){const g=new THREE.GridHelper(grid.userData.gp[0],grid.userData.gp[1],light?0x8793a3:0x3a4558,light?0xc3cad4:0x232b38);g.rotation.copy(grid.rotation);g.position.copy(grid.position);g.userData.gp=grid.userData.gp;Sc.remove(grid);grid=g;Sc.add(g)}dirty=true}
  if(typeof refreshDmx==='function'&&fx&&fx.length)try{refreshDmx()}catch(e){}
@@ -48,8 +52,18 @@ function init3d(groups,onPick,onMiss,onLong,onDouble,onAny){
   const i=pickAt(e.clientX,e.clientY);if(i==null){if(onMiss)onMiss();return}onPick(i)});
  new ResizeObserver(resize).observe($('#view'));resize();new ResizeObserver(()=>{$('#view').style.setProperty('--camh',$('#cams').offsetHeight+'px')}).observe($('#cams'));
  Ctl.addEventListener('start',pxLow);Ctl.addEventListener('end',pxHigh);
- (function loop(){requestAnimationFrame(loop);if(dirty){dirty=false;if(stkOn&&(!STKG||STKG.userData.v!==WU.v||STKG.userData.T!==TRS))try{stkBuild()}catch(e){}pxDraw();updLabels();stkLbl()}})()}   // nächstes Bild zuerst anmelden: ein Fehler hält die Schleife nicht an
-function resize(){const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;R.setSize(w,h,false);Cam.aspect=w/h;Cam.updateProjectionMatrix();pxDraw();dirty=true;try{placeMbar()}catch(e){}}
+ (function loop(){requestAnimationFrame(loop);if(VO.c!==VO.t)voApply();if(dirty){dirty=false;if(stkOn&&(!STKG||STKG.userData.v!==WU.v||STKG.userData.T!==TRS))try{stkBuild()}catch(e){}pxDraw();updLabels();stkLbl()}})()}   // nächstes Bild zuerst anmelden: ein Fehler hält die Schleife nicht an
+function resize(){const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;R.setSize(w,h,false);Cam.aspect=w/h;Cam.updateProjectionMatrix();voApply(true);pxDraw();dirty=true;try{placeMbar()}catch(e){}voUpd()}
+/* Bildmitte über dem Lampen-Pop-up: verdeckt das Pop-up unten die ganze Breite, wird das Bild um die halbe verdeckte Höhe nach oben verschoben
+   (Kamera-Ausschnitt, die Kamera selbst bleibt stehen). So steht die gewählte Lampe in der Mitte der freien Fläche. Antippen/Messen rechnen mit
+   derselben Projektion und bleiben exakt. Gleitet weich nach. */
+let VO={c:0,t:0};
+/* oben verdeckt die Knopfleiste (Start/Vorne/…) einen Streifen – auch der wird abgezogen (Mitte rückt um die halbe Höhe nach unten) */
+function voTop(){const c=$('#cams');return c&&c.offsetHeight?c.offsetTop+c.offsetHeight+4:0}
+function voUpd(){const v=$('#view'),d=$('#det3');let bot=0;if(v&&d&&!d.hidden&&v.clientHeight){const a=v.getBoundingClientRect(),b=d.getBoundingClientRect();if(b.width>a.width*.6&&b.top<a.bottom)bot=Math.max(0,Math.min(a.height*.7,a.bottom-b.top))}
+ const t=Math.round((bot-voTop())/2);if(t!==VO.t){VO.t=t;dirty=true;if(!bot||matchMedia('(prefers-reduced-motion:reduce)').matches){VO.c=t;voApply(true)}}}
+function voApply(now){if(!Cam)return;const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;if(!now){const d=VO.t-VO.c;VO.c=Math.abs(d)<.6?VO.t:VO.c+d*.18}
+ if(VO.c)Cam.setViewOffset(w,h,0,VO.c,w,h);else if(Cam.view)Cam.clearViewOffset();dirty=true}
 function clear3d(){pxReset();smpClear();if(world){Sc.remove(world);world.traverse(o=>{if(o.geometry)o.geometry.dispose()});TM.forEach(m=>m.dispose());world=new THREE.Group();Sc.add(world)}if(helper){Sc.remove(helper);helper=null}if(grid){Sc.remove(grid);grid=null}
  world.traverse(o=>{if(o.geometry)o.geometry.dispose();for(const m of[].concat(o.material||[])){if(m.map)m.map.dispose();m.dispose()}});Sc.remove(world);world=new THREE.Group();Sc.add(world);dirty=true}
 function setWorld(w){pxReset();Sc.remove(world);world=w;Sc.add(w);

@@ -11,7 +11,11 @@
  h.addEventListener('dblclick',()=>{document.body.style.setProperty('--sp','45%');try{localStorage.removeItem('mvr-split')}catch(x){}})})();
 $('#mdiag').onclick=showDiag;$('#mtheme').onclick=()=>setTheme(!light,true);smpTxt();$('#msimp').onclick=()=>{SMPON=!SMPON;try{localStorage.setItem('mvr-simp',SMPON?'1':'0')}catch(e){}smpTxt();pxDirty();status(SMPON?'Detailreiche Modelle werden vereinfacht dargestellt (flüssigeres Drehen).':'Modelle werden in voller Detailtreue gezeichnet.')};setTheme(light);$('#dgx').onclick=()=>{$('#dgd').hidden=true};
 $('#dgc').onclick=async()=>{const t=$('#dgt').textContent;try{await navigator.clipboard.writeText(t);$('#dgc').textContent='Kopiert ✓'}catch(e){const r=document.createRange();r.selectNodeContents($('#dgt'));const s=getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');$('#dgc').textContent='Kopiert ✓'}catch(x){$('#dgc').textContent='Text ist markiert – bitte kopieren'}}setTimeout(()=>{$('#dgc').textContent='Text kopieren'},2500)};
-function updHint(){let m=false;try{m=multi}catch(e){}$('#hint').style.opacity=($('#det3').hidden&&$('#nav').hidden&&!m)?'':'0'}
+/* Bedienhinweis unten im 3D: nur bei den ersten 3 Starts und nur bis man das 3D zum ersten Mal bedient hat (+4 s) */
+let HINTX=false;try{const n=+localStorage.getItem('mvr-hintn')||0;HINTX=n>=3;localStorage.setItem('mvr-hintn',String(n+1))}catch(e){}
+$('#c').addEventListener('pointerdown',()=>{if(!HINTX&&!updHint.t)updHint.t=setTimeout(()=>{HINTX=true;updHint()},4000)});
+function updHint(){let m=false;try{m=multi}catch(e){}$('#hint').style.opacity=(!HINTX&&$('#det3').hidden&&$('#nav').hidden&&!m)?'':'0'}
+updHint();
 /* breite Bildschirme: die Leiste der Mehrfachauswahl liegt nur über dem 3D-Bild, solange es sichtbar ist */
 function placeMbar(){const b=$('#mbar'),v=wide()&&!document.body.classList.contains('xv');let on=false;try{on=multi}catch(e){}if(v){const r=$('#view').getBoundingClientRect();b.style.left=(r.left+8)+'px';b.style.right=Math.max(8,innerWidth-r.right+8)+'px';b.style.bottom=Math.max(8,innerHeight-r.bottom+8)+'px'}else b.style.left=b.style.right=b.style.bottom='';
  document.body.style.setProperty('--mbh',on&&!v?(b.offsetHeight+16)+'px':'8px')}
@@ -63,10 +67,16 @@ function navCalc(k,b){const f0=fx[b];if(!f0)return null;if(k==='up'||k==='dn'){c
  if(j<0)return null;const q=fx[j].p;return{j,v:[q.x-a.x,q.y-a.y,q.z-a.z]}}
 function navStep(k){if(!fx.length)return;if(sel==null||!fx[sel]||!shown(fx[sel])||!fx[sel].g.visible){const f=curList.find(f=>f.g.visible);if(f)navTo(f.i);return}
  const r=navCalc(k,sel);if(!r){const t=k==='dn'?'Ende der Liste':k==='up'?'Anfang der Liste':'Ende der Traverse erreicht';$('#navl').textContent=t;if(!$('#det3').hidden)toast(t);return}
- if(r.v)navLast={at:r.j,k,v:r.v};navTo(r.j)}
+ if(r.v)navLast={at:r.j,k,v:r.v};panel.dir=k==='next'||k==='dn'?1:-1;navTo(r.j)}
 /* Pfeile im Lampen-Pop-up: jeder Knopf zeigt schon, wohin er springt (FID · Universum.Adresse) */
-function navHtml(i){const lb=j=>{const f=fx[j];return'<b style="color:'+esc(f.col)+'">'+esc(f.fid||'–')+'</b><em>'+(f.u?f.u+'.'+f.a:'–')+'</em>'},bt=(k,ar,pre)=>{const r=navCalc(k,i);return'<button type="button" data-pn="'+k+'"'+(r?'':' disabled')+'>'+(pre?ar+' ':'')+(r?lb(r.j):'<em>Ende</em>')+(pre?'':' '+ar)+'</button>'};
- return'<div class="pnc">Entlang der Traverse</div><div class="pnv">'+bt('prev','◀',1)+bt('next','▶',0)+'</div><div class="pnc">Patch-Reihenfolge</div><div class="pnv">'+bt('up','▲',1)+bt('dn','▼',0)+'</div>'}
+/* Eine Reihe ◀ ▶ entlang der Traverse; die Patch-Reihenfolge ▲ ▼ nur, wenn sie andere Lampen ansteuert (sonst doppelt) */
+function navHtml(i){const lb=j=>{const f=fx[j];return'<b style="color:'+esc(f.col)+'">'+esc(f.fid||'–')+'</b><em>'+(f.u?f.u+'.'+f.a:'–')+'</em>'},bt=(k,ar,pre,r)=>'<button type="button" data-pn="'+k+'"'+(r?'':' disabled')+'><span class="pna">'+(pre?ar:'')+'</span><span class="pnt">'+(r?lb(r.j):'<em>Ende</em>')+'</span><span class="pna">'+(pre?'':ar)+'</span></button>';
+ const rp=navCalc('prev',i),rn=navCalc('next',i),ru=navCalc('up',i),rd=navCalc('dn',i),J=r=>r?r.j:-1,tch=matchMedia('(pointer:coarse)').matches;
+ let h='<div class="pnc">'+(trOf(fx[i])?'Entlang der Traverse':'Benachbarte Lampen')+(tch?' <em>· auch wischen</em>':'')+'</div><div class="pnv">'+bt('prev','◀',1,rp)+bt('next','▶',0,rn)+'</div>';
+ if(J(rp)!==J(ru)||J(rn)!==J(rd))h+='<div class="pnc">Patch-Reihenfolge</div><div class="pnv pn2">'+bt('up','▲',1,ru)+bt('dn','▼',0,rd)+'</div>';return'<div class="pnw">'+h+'</div>'}
+/* Wischen über das Pop-up: nach links = nächste Lampe, nach rechts = vorige */
+{let w=null;const d=$('#det3');d.addEventListener('pointerdown',e=>{w=navOn&&e.isPrimary&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)?{x:e.clientX,y:e.clientY,t:Date.now()}:null});
+ d.addEventListener('pointerup',e=>{const p=w;w=null;if(!p||Date.now()-p.t>700)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)<55||Math.abs(dx)<2*Math.abs(dy))return;panel.sw=Date.now();navStep(dx<0?'next':'prev')});d.addEventListener('pointercancel',()=>{w=null})}
 function upPnav(){document.body.classList.toggle('pnav',navOn&&!$('#det3').hidden)}
 addEventListener('keydown',e=>{if(!navOn||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName||''))return;const k={ArrowRight:'next',ArrowLeft:'prev',ArrowDown:'dn',ArrowUp:'up'}[e.key];if(k){e.preventDefault();navStep(k)}});
 document.querySelectorAll('#nav [data-n]').forEach(b=>b.onclick=()=>navStep(b.dataset.n));$('#navx').onclick=()=>setNav(false);

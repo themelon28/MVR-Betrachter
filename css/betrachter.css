@@ -349,3 +349,56 @@ body.trdo #cams .mx,body.trdo #vwb,body.trdo #fitm{display:none!important}
 .pnv button b{font-size:14px}.pnv button em{font-style:normal;color:var(--m)}.pnv button:disabled{opacity:.35;cursor:default}#nav{display:none!important}
 #stav[hidden],#stcrl[hidden],#stual[hidden]{display:none}
 #lbq{width:100%;height:38px;padding:0 10px;border:1px solid var(--l);border-radius:10px;background:var(--bg);color:var(--t);font-size:15px;margin:4px 0}.lbtb{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}.lbtb .btn{flex:1 1 auto;min-height:36px;font-size:13px}.lbau{display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0}#lbl{display:flex;flex-direction:column;gap:6px;margin-top:4px}.lbt{border:1px solid var(--l);border-radius:10px;background:var(--bg)}.lbt>summary{display:flex;gap:8px;align-items:baseline;padding:9px 10px;cursor:pointer;list-style:none;flex-wrap:wrap}.lbt>summary::-webkit-details-marker{display:none}.lbt>summary::before{content:'▸';color:var(--m)}.lbt[open]>summary::before{content:'▾'}.lbc{color:var(--m);font-size:13px}.lbv{margin-left:auto;color:var(--m);font-size:13px;text-align:right}.lbt.chg{border-color:var(--a)}.lbt.chg .lbv{color:var(--a)}.lbb{padding:0 10px 10px}.lbr{display:grid;grid-template-columns:minmax(90px,38%) 1fr;gap:8px;align-items:center;margin:4px 0;font-size:13px}.lbr span{overflow-wrap:anywhere;color:var(--m)}.lbr input{width:100%;min-width:0;height:34px;padding:0 8px;border:1px solid var(--l);border-radius:8px;background:var(--p);color:var(--t);font-size:14px}.lbs{font-size:12px;color:var(--m);margin:8px 0 2px;text-transform:uppercase;letter-spacing:.04em}.lbo>summary{cursor:pointer;font-size:13px;color:var(--a);margin:6px 0}
+
+/* ===== Bewegung und Feinschliff (3.13) =====
+   Eine Kurve für alle Bewegungen: zügig los, lang und sanft auslaufend, ohne Überschwingen/Federn. */
+:root{--ease:cubic-bezier(.32,.72,0,1);--ease-o:cubic-bezier(.22,1,.36,1)}
+.sg{transition:transform .42s var(--ease),width .42s var(--ease);box-shadow:0 1px 2px #0003}
+.tab,.sbt,.rt{transition:color .32s var(--ease)}
+/* Reiterwechsel: neuer Inhalt gleitet aus der Richtung des Reiters herein */
+.tin-r{animation:tinr .42s var(--ease-o)}.tin-l{animation:tinl .42s var(--ease-o)}
+@keyframes tinr{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
+@keyframes tinl{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
+/* Aufklapp-Listen und Menü: ruhig einblenden statt aufploppen */
+#menu,#xsl,#jml,#vwl{animation:popin2 .3s var(--ease-o)}
+@keyframes popin2{from{opacity:0;transform:translateY(-8px) scale(.97)}to{opacity:1;transform:none}}
+.out{animation:popout2 .16s cubic-bezier(.4,0,1,1) forwards!important}@keyframes popout2{to{opacity:0;transform:translateY(-6px) scale(.98)}}
+#dmxd{animation:popin2 .32s var(--ease-o)}
+/* Lampen-Pop-up: gleitet von unten herein; beim Weiterschalten gleitet nur der Inhalt in Klickrichtung */
+#det3:not([hidden]){animation:sheet .36s var(--ease-o)}@keyframes sheet{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+#det3{touch-action:pan-y}
+.pcn.snr{animation:pcr .34s var(--ease-o)}.pcn.snl{animation:pcl .34s var(--ease-o)}
+@keyframes pcr{from{opacity:.2;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes pcl{from{opacity:.2;transform:translateX(-26px)}to{opacity:1;transform:none}}
+.pnw{margin:2px 0 4px}.pnc{display:flex;gap:4px;align-items:baseline;font-size:11px;letter-spacing:.02em;color:var(--m);margin:10px 0 5px}.pnc em{font-style:normal;opacity:.75}
+.pnv{gap:8px}.pnv button{justify-content:space-between;min-height:48px;padding:0 12px;font-size:14px;border-radius:12px;transition:background .2s ease,border-color .2s ease,transform .14s var(--ease)}
+.pnv button:not(:disabled):active{transform:scale(.97);background:var(--gh);border-color:var(--a)}
+.pnv .pna{flex:0 0 auto;color:var(--a);font-size:16px;line-height:1}.pnv .pnt{display:flex;gap:6px;align-items:baseline;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pnv .pnt b{font-size:16px}.pnv.pn2 button{min-height:40px;font-size:13px}.pnv.pn2 .pnt b{font-size:14px}
+/* Ein/Aus-Punkte im Menü als Schalter */
+.mi.sw{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;box-sizing:border-box}#menu{overflow-x:hidden}.mi.sw span{flex:1;min-width:0}
+.mi.sw .tg{flex:0 0 42px;width:42px;height:24px;border-radius:12px;background:var(--l);position:relative;transition:background .25s var(--ease)}
+.mi.sw .tg::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0007;transition:transform .32s var(--ease)}
+.mi.sw.on .tg{background:var(--ab)}.mi.sw.on .tg::after{transform:translateX(18px)}
+/* „Lampen zeigen“ in der Traversen-Ansicht: Schalter wie in den Dialogen */
+#trdh input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:0 0 42px;width:42px;height:24px;margin:0;border-radius:12px;background:var(--l);border:1px solid var(--l);position:relative;cursor:pointer;transition:background .25s var(--ease),border-color .25s var(--ease)}
+#trdh input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0007;transition:transform .32s var(--ease)}
+#trdh input[type=checkbox]:checked{background:var(--ab);border-color:var(--ab)}#trdh input[type=checkbox]:checked::after{transform:translateX(18px)}
+#trdh input[type=checkbox]:focus-visible{outline:2px solid var(--a);outline-offset:2px}#trdh label{gap:8px;cursor:pointer}#trdh span{line-height:1.3}
+/* Ansichtsknöpfe im 3D nicht über die ganze Breite ziehen (große Bildschirme) */
+#cams .btn{max-width:136px}
+.dlg input[type=checkbox],.dlg input[type=checkbox]::after{transition-timing-function:var(--ease)}
+@media (prefers-reduced-motion:reduce){.tin-r,.tin-l,#menu,#xsl,#jml,#vwl,#dmxd,#det3:not([hidden]),.pcn.snr,.pcn.snl{animation:none}.sg{transition:none}}
+/* Stückelungs-Dialog (3.13) */
+#skd{position:fixed;inset:0;z-index:46;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px}#skd[hidden],#skq[hidden]{display:none}
+#sks{color:var(--t);font-weight:600}
+.skab{display:flex;gap:8px;margin:2px 0 6px}.skab .btn{flex:1;min-height:36px}
+#skl{display:flex;flex-direction:column;gap:4px;max-height:38vh;overflow:auto;border:1px solid var(--l);border-radius:10px;padding:4px}
+.skr{display:flex;align-items:center;gap:10px;padding:1px 6px;border-radius:8px}.skr:hover{background:#ffffff0d}
+.skb{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:none;border:0;padding:3px 0;color:var(--t);text-align:left;cursor:pointer;font:inherit}
+.skb b{font-size:14px}.skb em{font-style:normal;font-size:12px;color:var(--m)}
+/* Dialoge am PC breiter – auf dem Handy bleibt es wie es ist */
+@media (min-width:900px) and (pointer:fine){.dlg{width:min(560px,100%)}.dlg.wide{width:min(900px,100%)}#std .dlg,#pld .dlg,#exd .dlg,#skd .dlg{width:min(720px,100%)}#skl{max-height:46vh}}
+#skqh{background:#a97c1c26;border:1px solid #d9a530;border-radius:10px;padding:8px 10px;color:var(--t);font-size:13px;line-height:1.4}#skqh b{display:block;font-size:14px;margin-bottom:2px;color:#f0b93a}
+.trw{margin-top:4px;padding:4px 8px;border-radius:8px;background:#a97c1c26;border:1px solid #d9a53080;color:#f0b93a;font-size:12px;line-height:1.35}
+body.light #skqh b,body.light .trw{color:#8a5d00}

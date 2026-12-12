@@ -30,6 +30,7 @@ function trussMap(){wUpd();const pcs=[],v=new THREE.Vector3(),bb=new THREE.Box3(
  const ord=G.map((g,k)=>k).filter(k=>G[k].lamps.length).sort((a,b)=>(G[a].vert-G[b].vert)||nat(G[a].name||'~',G[b].name||'~')||G[b].o.y-G[a].o.y||G[a].o.x-G[b].o.x),cnt={},idx={};
  const en={};G.forEach(g=>{if(g.name&&!g.pn)en[g.name]=(en[g.name]||0)+1});ord.forEach(k=>{const g=G[k];if(!g.name||(!g.pn&&en[g.name]>1))g.name=g.vert?'Turm':'Traverse';cnt[g.name]=(cnt[g.name]||0)+1});ord.forEach((k,n)=>{const g=G[k];g.rank=n;if(cnt[g.name]>1){idx[g.name]=(idx[g.name]||0)+1;g.label=g.name+' '+idx[g.name]}else g.label=g.name});
  G.forEach(g=>{g.lamps.forEach((f,k)=>{const r=of.get(f.i);r.nr=k+1;r.of=g.lamps.length})});
+ if(typeof trFrameLabels==='function')trFrameLabels(G,ord);   // nur Bezeichnung (15-traversen-start.js)
  return{G,of,ord,truss:pcs.filter(p=>!p.vert).length}}
 /* Bezugspunkte je Traverse (Meter ab Anfang), je Datei gemerkt */
 function trefAll(){try{return JSON.parse(localStorage.getItem('mvr-tref')||'{}')||{}}catch(e){return{}}}function trefGet(){return trefAll()[fileName||'']||{}}function trefSet(sig,v){const A=trefAll(),k=fileName||'';A[k]=A[k]||{};if(v)A[k][sig]=v;else delete A[k][sig];try{localStorage.setItem('mvr-tref',JSON.stringify(A))}catch(e){}}
