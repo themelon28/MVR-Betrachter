@@ -52,7 +52,7 @@ function init3d(groups,onPick,onMiss,onLong,onDouble,onAny){
   const i=pickAt(e.clientX,e.clientY);if(i==null){if(onMiss)onMiss();return}onPick(i)});
  new ResizeObserver(resize).observe($('#view'));resize();new ResizeObserver(()=>{$('#view').style.setProperty('--camh',$('#cams').offsetHeight+'px')}).observe($('#cams'));
  Ctl.addEventListener('start',pxLow);Ctl.addEventListener('end',pxHigh);
- (function loop(){requestAnimationFrame(loop);if(VO.c!==VO.t)voApply();if(dirty){dirty=false;if(stkOn&&(!STKG||STKG.userData.v!==WU.v||STKG.userData.T!==TRS))try{stkBuild()}catch(e){}pxDraw();updLabels();stkLbl()}})()}   // nächstes Bild zuerst anmelden: ein Fehler hält die Schleife nicht an
+ (function loop(){requestAnimationFrame(loop);if(VO.c!==VO.t)voApply();if(pxRed&&!pxMoving())dirty=true;pxLoop();if(dirty){dirty=false;if(stkOn&&(!STKG||STKG.userData.v!==WU.v||STKG.userData.T!==TRS))try{stkBuild()}catch(e){}pxDraw();updLabels();stkLbl()}})()}   // nächstes Bild zuerst anmelden: ein Fehler hält die Schleife nicht an
 function resize(){const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;R.setSize(w,h,false);Cam.aspect=w/h;Cam.updateProjectionMatrix();voApply(true);pxDraw();dirty=true;try{placeMbar()}catch(e){}voUpd()}
 /* Bildmitte über dem Lampen-Pop-up: verdeckt das Pop-up unten die ganze Breite, wird das Bild um die halbe verdeckte Höhe nach oben verschoben
    (Kamera-Ausschnitt, die Kamera selbst bleibt stehen). So steht die gewählte Lampe in der Mitte der freien Fläche. Antippen/Messen rechnen mit

@@ -12,6 +12,7 @@
  einmal neu gebündelt. Detailstufe nach Bildschirmgröße (pxLod, bei jedem Bild): wäre die Abweichung eines Stücks auf dem Bildschirm
  größer als 1 Pixel (nah herangezoomt), wird dort das Original gezeichnet – aus der Nähe sieht man also immer volle Detailtreue,
  vereinfacht wird nur, was klein/weit weg ist. Abschaltbar im Menü „App & Info“ (localStorage mvr-simp='0'). Ohne Bibliothek (offline, Datei fehlt) bleibt alles wie vorher. */
+let SMC=new WeakMap(),SMCA=[];   // grobe Stufen für weit entfernte Stücke (siehe smcGet)
 let SMPON=localStorage.getItem('mvr-simp')!=='0',SMP=new WeakMap(),SMPQ=[],SMPA=[],SMPT=0,SMPL=null;const SMP_MIN=3000,SMP_SUM=50000,SMP_DEV=0.02;   // Obergrenze der Abweichung in Metern (aus der Nähe zeigt pxLod ohnehin das Original)
 function smpOk(o,g=o.geometry){const m=o.material;return!!(o.isMesh&&!o.isSkinnedMesh&&!o.isInstancedMesh&&!Array.isArray(m)&&g&&g.attributes.position&&!g.morphAttributes.position&&!(g.groups&&g.groups.length>1)&&!(m&&(m.map||m.vertexColors))&&g.drawRange.start===0&&g.drawRange.count===Infinity)}
 function smpGet(o,n=1,g=o.geometry,s){if(!SMPON||!smpOk(o,g))return g;const e=SMP.get(g);if(e)return e===1?g:e;
@@ -19,19 +20,26 @@ function smpGet(o,n=1,g=o.geometry,s){if(!SMPON||!smpOk(o,g))return g;const e=SM
  if(!SMPQ.some(q=>q.g===g)){SMPQ.push({g,s:s||o.matrixWorld.getMaxScaleOnAxis()||1});smpRun()}return g}
 function smpRun(){if(SMPT)return;SMPT=setTimeout(async()=>{
  try{if(!window.MeshoptSimplifier){SMPL=SMPL||lib(['libs/meshopt_simplifier.js','https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_simplifier.js','https://unpkg.com/meshoptimizer@0.22.0/meshopt_simplifier.js']);await SMPL}
-  await MeshoptSimplifier.ready}catch(e){console.warn('Vereinfachen nicht möglich:',e);SMPON=false;SMPQ=[];SMPT=0;return}
- const t0=performance.now();while(SMPQ.length&&performance.now()-t0<100){const q=SMPQ.shift(),g=q.g;let G=null;try{G=smpMake(g,q.s)}catch(e){console.warn('Vereinfachen:',e)}SMP.set(g,G||1);if(G)SMPA.push(G)}
+  await MeshoptSimplifier.ready;MeshoptSimplifier.useExperimentalFeatures=true /* für „Prune“: winzige lose Teile in groben Stufen weglassen */}catch(e){console.warn('Vereinfachen nicht möglich:',e);SMPON=false;SMPQ=[];SMPT=0;return}
+ const t0=performance.now();while(SMPQ.length&&performance.now()-t0<100){const q=SMPQ.shift(),g=q.g;if(q.c){smcMake(q);continue}let G=null;try{G=smpMake(g,q.s)}catch(e){console.warn('Vereinfachen:',e)}SMP.set(g,G||1);if(G)SMPA.push(G)}
  SMPT=0;if(SMPQ.length)smpRun();else pxDirty()},40)}
-function smpMake(g,sc){const P=g.attributes.position,nv=P.count,ix=g.index,ni=ix?ix.count:nv;if(ni%3)return null;
+/* Grobe Stufen für gebündelte Stücke, die auf dem Bildschirm klein sind: 3 % und 10 % der Modellgröße (nachgemessen wie oben), dazu ein
+ einfacher Quader für alles unter 3 Pixel. Gezeichnet werden sie nur, wenn die Abweichung unter 1 Pixel bleibt (pxLod). */
+const SMC_LIM=[.03,.1],triOf=g=>(g.index?g.index.count:g.attributes.position?g.attributes.position.count:0)/3;
+function smcGet(o,n,g,G){if(!SMPON||!smpOk(o,g)||SMP.get(g)===undefined)return null;const e=SMC.get(g);if(e)return e;const t=triOf(G);if(t<40||t*n<4000)return null;
+ if(!SMPQ.some(q=>q.c===g)){SMPQ.push({g:G,c:g,s:o.matrixWorld.getMaxScaleOnAxis()||1});smpRun()}return null}
+function smcMake(q){const L=[];let last=triOf(q.g);for(const lim of SMC_LIM){let G=null;try{G=smpMake(q.g,q.s,lim)}catch(e){console.warn('Grobe Stufe:',e)}if(G&&triOf(G)<last*.7){last=triOf(G);G.userData.dev+=q.g.userData.dev||0;G.userData.src=q.c;L.push(G);SMCA.push(G)}}
+ const g=q.c;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox,s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),B=new THREE.BoxGeometry(s.x,s.y,s.z);B.translate(c.x,c.y,c.z);SMCA.push(B);SMC.set(g,{L,B})}
+function smpMake(g,sc,lim){const P=g.attributes.position,nv=P.count,ix=g.index,ni=ix?ix.count:nv;if(ni%3)return null;
  // Punkte an gleicher Stelle zusammenfassen – Modelle sind oft je Dreieck/Kante aufgetrennt, sonst ließe sich nichts vereinfachen
  const map=new Map(),rem=new Uint32Array(nv),pos=[];let k=0;
  for(let i=0;i<nv;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),key=x+','+y+','+z;let j=map.get(key);if(j===undefined){j=k++;map.set(key,j);pos.push(x,y,z)}rem[i]=j}
  const I=new Uint32Array(ni);for(let i=0;i<ni;i++)I[i]=rem[ix?ix.getX(i):i];
  const V=new Float32Array(pos);let lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let i=0;i<V.length;i+=3)for(let a=0;a<3;a++){if(V[i+a]<lo[a])lo[a]=V[i+a];if(V[i+a]>hi[a])hi[a]=V[i+a]}
- const ext=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])*(sc||1),err=ext>0?Math.min(0.02,SMP_DEV/ext):0.02;   // relativ zur Modellgröße
+ const ext=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])*(sc||1),DV=lim?lim*ext:SMP_DEV,err=lim||(ext>0?Math.min(0.02,SMP_DEV/ext):0.02);   // relativ zur Modellgröße
  // Die Fehlerangabe von meshoptimizer ist nur eine Schätzung – daher echte Abweichung an Stichproben nachmessen (smpDev)
- let S=null,n=0,dev=0;for(let a=0,e2=err;a<4;a++,e2/=2.5){const r=MeshoptSimplifier.simplify(I,V,3,Math.max(1200,Math.floor(ni/3*0.08)*3),e2);S=r[0];n=S.length;
-  if(!n||n>ni*0.7)return null;dev=smpDev(V,S,k,SMP_DEV/(sc||1))*(sc||1);if(dev<=SMP_DEV)break;S=null}
+ let S=null,n=0,dev=0;for(let a=0,e2=err;a<4;a++,e2/=2.5){const r=MeshoptSimplifier.simplify(I,V,3,lim?12:Math.max(1200,Math.floor(ni/3*0.08)*3),e2,lim?['Prune']:[]);S=r[0];n=S.length;
+  if(!n||n>ni*0.7)return null;dev=smpDev(V,S,k,DV/(sc||1))*(sc||1);if(dev<=DV)break;S=null}
  if(!S)return null;
  if(!n||n>ni*0.7)return null;   // lohnt nicht
  // Flächennormalen, dann je Ecke nur die Nachbarflächen mitteln, die weniger als 35° abknicken
@@ -39,12 +47,12 @@ function smpMake(g,sc){const P=g.attributes.position,nv=P.count,ix=g.index,ni=ix
  for(let t=0;t<nt;t++){const a=S[t*3]*3,b=S[t*3+1]*3,c=S[t*3+2]*3,ux=V[b]-V[a],uy=V[b+1]-V[a+1],uz=V[b+2]-V[a+2],wx=V[c]-V[a],wy=V[c+1]-V[a+1],wz=V[c+2]-V[a+2];
   FN[t*3]=uy*wz-uz*wy;FN[t*3+1]=uz*wx-ux*wz;FN[t*3+2]=ux*wy-uy*wx;for(let c2=0;c2<3;c2++)cnt[S[t*3+c2]+1]++}
  for(let i=1;i<=k;i++)cnt[i]+=cnt[i-1];const adj=new Uint32Array(n),fill=cnt.slice(0,k);for(let t=0;t<nt;t++)for(let c2=0;c2<3;c2++)adj[fill[S[t*3+c2]]++]=t;
- const Pa=new Float32Array(n*3),Na=new Float32Array(n*3),len=t=>Math.hypot(FN[t*3],FN[t*3+1],FN[t*3+2])||1,CR=Math.cos(35*Math.PI/180);
+ const Pa=[],Na=[],Ix=new Uint32Array(n),vm=new Map(),len=t=>Math.hypot(FN[t*3],FN[t*3+1],FN[t*3+2])||1,CR=Math.cos(35*Math.PI/180);
  for(let t=0;t<nt;t++){const l=len(t),fx=FN[t*3]/l,fy=FN[t*3+1]/l,fz=FN[t*3+2]/l;
-  for(let c2=0;c2<3;c2++){const v=S[t*3+c2],o=(t*3+c2)*3;Pa[o]=V[v*3];Pa[o+1]=V[v*3+1];Pa[o+2]=V[v*3+2];let sx=0,sy=0,sz=0;
+  for(let c2=0;c2<3;c2++){const v=S[t*3+c2];let sx=0,sy=0,sz=0;
    for(let q=cnt[v];q<cnt[v+1];q++){const u=adj[q],lu=len(u);if((FN[u*3]*fx+FN[u*3+1]*fy+FN[u*3+2]*fz)/lu>=CR){sx+=FN[u*3];sy+=FN[u*3+1];sz+=FN[u*3+2]}}
-   const s=Math.hypot(sx,sy,sz)||1;Na[o]=sx/s;Na[o+1]=sy/s;Na[o+2]=sz/s}}
- const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(Pa,3));G.setAttribute('normal',new THREE.BufferAttribute(Na,3));G.computeBoundingSphere();G.userData.smp=ni/3;G.userData.dev=Math.max(dev*1.25,0.0005);G.userData.src=g;G.userData.sc=sc||1;return G}   // mit Sicherheitszuschlag
+   const s=Math.hypot(sx,sy,sz)||1,x=sx/s,y=sy/s,z=sz/s,key=v+','+Math.round(x*500)+','+Math.round(y*500)+','+Math.round(z*500);let j=vm.get(key);if(j===undefined){j=Pa.length/3;vm.set(key,j);Pa.push(V[v*3],V[v*3+1],V[v*3+2]);Na.push(x,y,z)}Ix[t*3+c2]=j}}
+ const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(new Float32Array(Pa),3));G.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(Na),3));G.setIndex(new THREE.BufferAttribute(Pa.length/3>65535?Ix:new Uint16Array(Ix),1));G.computeBoundingSphere();G.userData.smp=ni/3;G.userData.dev=Math.max(dev*1.25,0.0005);G.userData.src=g;G.userData.sc=sc||1;return G}   // mit Sicherheitszuschlag
 /* Größter Abstand ALLER Original-Punkte zur nächsten Fläche der vereinfachten Fassung (Geometrie-Einheiten). Flächen liegen in einem
  Raster; je Punkt werden nur Flächen in den Nachbarzellen geprüft. Liegt keine Fläche näher als R, ist die Abweichung zu groß → Infinity. */
 function smpDev(V,S,k,R){const nt=S.length/3,lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];
@@ -61,16 +69,39 @@ function smpDev(V,S,k,R){const nt=S.length/3,lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0
     T.closestPointToPoint(p,q);const d=q.distanceToSquared(p);if(d<best){best=d;if(d<=mx)break}}}
   if(best>R2)return Infinity;if(best>mx)mx=best}
  return Math.sqrt(mx)}
-function smpClear(){SMPA.forEach(G=>G.dispose());SMPA=[];SMP=new WeakMap();SMPQ=[]}
+function smpClear(){SMPA.forEach(G=>G.dispose());SMPA=[];SMCA.forEach(G=>G.dispose());SMCA=[];SMC=new WeakMap();SMP=new WeakMap();SMPQ=[]}
 function smpTxt(){if(typeof mRef==='function')mRef()}
-let PXL=[],PXLOD=true;   // Stücke mit vereinfachter Fassung; PXLOD=false erzwingt die vereinfachte Fassung (nur für Tests/Vergleichsbilder)
-function pxLod(){if(!PXL.length||!world)return;const c=Cam.getWorldPosition(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(world.matrixWorld).invert()),
- k=R.domElement.height/(2*Math.tan(Cam.fov*Math.PI/360)),full=(dev,d)=>PXLOD&&dev*k/Math.max(d,1e-3)>1;   // Abweichung in Pixeln > 1 → Original
- for(const e of PXL){if(e.I){const A=e.A,n=e.n,I=e.I,F=e.F;let ch=false;
-   for(let i=0;i<n;i++){const j=i*16,x=e.neg?-A[j+12]:A[j+12],f=full(e.dev,Math.hypot(x-c.x,A[j+13]-c.y,A[j+14]-c.z)-e.r)?1:0;if(e.near[i]!==f){e.near[i]=f;ch=true}}
-   if(ch){const a=I.instanceMatrix.array,b=F.instanceMatrix.array;let ni=0,nf=0;for(let i=0;i<n;i++){const s=A.subarray(i*16,i*16+16);if(e.near[i])b.set(s,16*nf++);else a.set(s,16*ni++)}
-    I.count=ni;F.count=nf;I.instanceMatrix.needsUpdate=F.instanceMatrix.needsUpdate=true}}
-  else{const g=full(e.dev,e.box.distanceToPoint(c))?e.g0:e.G;if(e.P.geometry!==g)e.P.geometry=g}}}
+let PXL=[],PXLOD=true,PXCUL=true;   // Stücke mit Stufen; PXLOD=false erzwingt die vereinfachte Fassung, PXCUL=false zeichnet auch außerhalb des Bildes (beides nur für Tests/Vergleichsbilder)
+/* Beim Bewegen zu langsam (gemessene Bildzeit)? Dann stufenweise gröber: erlaubte Abweichung in Pixeln / Stücke unter so vielen Pixeln weglassen.
+ Im Stillstand wird immer mit Stufe 0 (alles, genau) gezeichnet. Die gefundene Stufe gilt auch für die nächste Bewegung. */
+const PXTOL=[1,1.5,2.5,4],PXDROP=[0,2,4,7];let pxQ=0,pxHold=false,pxMovT=0,pxRed=false,pxLast=0,pxDt=0,pxSum=0,pxCnt=0;
+const pxMoving=()=>pxHold||performance.now()<pxMovT;
+function pxMove(){pxMovT=performance.now()+220}
+/* Bildzeit = längster Abstand zweier Schleifendurchläufe seit dem letzten gezeichneten Bild. Ruht der Finger oder bewegt er sich langsam,
+ laufen die Durchläufe im Bildschirmtakt weiter (kurzer Abstand); nur eine überlastete Grafikeinheit macht sie lang. */
+function pxLoop(){const t=performance.now();pxDt=Math.max(pxDt,t-pxLast);pxLast=t}
+function pxTick(){const dt=pxDt;pxDt=0;if(!pxMoving()){pxSum=pxCnt=0;return}if(dt<4||dt>2000)return;
+ pxSum+=dt;if(++pxCnt<6)return;const m=pxSum/pxCnt;pxSum=pxCnt=0;if(m>36&&pxQ<3)pxQ++;else if(m<19&&pxQ>0)pxQ--}
+/* Je Stück: außerhalb des Bildes → weg; sonst die gröbste Stufe, deren Abweichung unter der erlaubten Pixelzahl bleibt (0 = Original).
+ Die Listen für die Grafikeinheit werden nur neu geschrieben, wenn etwas fehlt/zu grob wäre oder sich das Einsparen lohnt (Rand als Reserve). */
+const pxPl=new THREE.Frustum(),pxM1=new THREE.Matrix4(),pxP=new Float64Array(24);
+function pxLod(){if(!PXL.length||!world)return;Cam.updateMatrixWorld();const c=Cam.getWorldPosition(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(world.matrixWorld).invert()),
+ k=R.domElement.height/(2*Math.tan(Cam.fov*Math.PI/360)),q=pxMoving()?pxQ:0,tol=PXTOL[q],drop=PXDROP[q],full=(dev,d)=>PXLOD&&dev*k/Math.max(d,1e-3)>tol;pxRed=q>0;
+ pxPl.setFromProjectionMatrix(pxM1.multiplyMatrices(Cam.projectionMatrix,Cam.matrixWorldInverse).multiply(world.matrixWorld));pxPl.planes.forEach((p,i)=>{pxP[i*4]=p.normal.x;pxP[i*4+1]=p.normal.y;pxP[i*4+2]=p.normal.z;pxP[i*4+3]=p.constant});
+ for(const e of PXL){if(!e.I){const g=full(e.dev,e.box.distanceToPoint(c))?e.g0:e.G;if(e.P.geometry!==g)e.P.geometry=g;continue}
+  const{n,C,L,st,w}=e,nl=L.length;let must=false,waste=0,drawn=0;
+  for(let i=0;i<n;i++){const j=i*5,x=C[j],y=C[j+1],z=C[j+2],r=C[j+3],dc=Math.hypot(x-c.x,y-c.y,z-c.z),d=Math.max(dc-r,1e-3);let s=1e9;
+   if(PXCUL)for(let a=0;a<24;a+=4){const v=pxP[a]*x+pxP[a+1]*y+pxP[a+2]*z+pxP[a+3]+r;if(v<s)s=v}
+   const px=2*r*k/Math.max(dc,1e-3);let l=0;if(s<0)l=s<-.12*dc-r*.5?9:8;else if(px<drop)l=9;   // 8 = knapp außerhalb (Reserve), 9 = weg
+   else if(!PXLOD)l=e.s1;else for(let a=nl-1;a>0;a--){const t=L[a];if(t.box?d>r&&px<3:t.dev*C[j+4]*k/d<=tol){l=a;break}}
+   w[i]=l;const o=st[i];if(o===255)must=true;else if(l<8&&o>l)must=true;else if(o<8){drawn+=L[o].t;if(o!==l)waste+=L[o].t-(l<8?L[l].t:0)}}
+  if(!must&&waste<=e.w0+drawn*.25+300)continue;
+  const N=e.N;N.fill(0);let res=0;
+  for(let i=0;i<n;i++){let l=w[i];if(l===8){const j=i*5,d=Math.max(Math.hypot(C[j]-c.x,C[j+1]-c.y,C[j+2]-c.z)-C[j+3],1e-3);l=PXLOD?0:e.s1;if(PXLOD)for(let a=nl-1;a>0;a--)if(!L[a].box&&L[a].dev*C[j+4]*k/d<=tol){l=a;break}res+=L[l].t}st[i]=l;if(l<8)N[l]++}
+  /* eigener Zeichenaufruf nur, wenn er sich lohnt – sonst mit der nächstfeineren benutzten Stufe zeichnen */
+  if(PXLOD)for(let a=nl-1;a>0;a--){if(!N[a])continue;let b=a-1;while(b>=0&&!N[b])b--;if(b<0)break;const sv=(L[b].t-L[a].t)*N[a];if(sv<2500){for(let i=0;i<n;i++)if(st[i]===a)st[i]=b;N[b]+=N[a];N[a]=0;res+=sv}}
+  e.w0=res;N.fill(0);for(let i=0;i<n;i++){const l=st[i];if(l>=8)continue;const a=L[l].m.instanceMatrix.array,o=16*N[l]++,s=i*16,A=e.A;for(let b=0;b<16;b++)a[o+b]=A[s+b]}
+  for(let a=0;a<nl;a++){const m=L[a].m;m.count=N[a];m.visible=N[a]>0;if(N[a]){const t=m.instanceMatrix;t.clearUpdateRanges();t.addUpdateRange(0,N[a]*16);t.needsUpdate=true}}}}
 /* ===== Schnelle 3D-Darstellung =====
  Die Originalnetze aus der MVR bleiben unverändert im Speicher – Antippen, Messen, Pläne, Traversen-Erkennung, Bereich usw. arbeiten weiter genau damit.
  Gezeichnet werden aber gebündelte Stellvertreter: gleiche Geometrie + gleiches Aussehen → ein InstancedMesh (ein Zeichenaufruf für alle),
@@ -82,7 +113,7 @@ function pxKey(m){if(!m)return'0';let k=PXK.get(m);if(k)return k;
  k=m.type+'|'+(m.color?m.color.getHex():'')+'|'+(m.emissive?m.emissive.getHex():'')+'|'+m.roughness+'|'+m.metalness+'|'+m.side+'|'+(m.vertexColors?1:0)+'|'+(m.flatShading?1:0)+'|'+(m.wireframe?1:0)+'|'+(m.map?m.map.uuid:'')+'|'+m.opacity+'|'+m.transparent;
  PXK.set(m,k);if(!PXM.has(k))PXM.set(k,m);return k}
 function pxFree(p){const g0=p.userData.g0;if(g0)g0.dispose();if(p.geometry!==g0)p.geometry.dispose()}
-function pxReset(){PXO=new WeakMap();PXL=[];if(PXR&&PXR.parent)PXR.parent.remove(PXR);PXC.inst.forEach(I=>I.dispose());PXC.mrg.forEach(L=>L.forEach(e=>e.parts.forEach(pxFree)));PXC={inst:new Map(),one:new Map(),mrg:new Map()};PXM=new Map();PXR=null;PXD=true;PXT=0}
+function pxReset(){PXO=new WeakMap();PXL=[];pxQ=0;if(PXR&&PXR.parent)PXR.parent.remove(PXR);PXC.inst.forEach(I=>I.dispose());PXC.mrg.forEach(L=>L.forEach(e=>e.parts.forEach(pxFree)));PXC={inst:new Map(),one:new Map(),mrg:new Map()};PXM=new Map();PXR=null;PXD=true;PXT=0}
 const pxMergeable=o=>{if(!o.isMesh||o.isSkinnedMesh||o.isInstancedMesh||Array.isArray(o.material))return false;const g=o.geometry,m=o.material;
  return!!(g&&g.attributes.position&&g.attributes.normal&&!g.morphAttributes.position&&g.drawRange.start===0&&g.drawRange.count===Infinity&&!(m&&m.vertexColors))};
 function pxMerge(list,inv){let nv=0,ni=0;for(const o of list){const g=o.geometry,n=g.attributes.position.count;nv+=n;ni+=g.index?g.index.count:n}
@@ -101,11 +132,13 @@ function pxSync(){PXD=false;PXL=[];if(!world)return;if(!PXR){PXR=new THREE.Group
  const mats=b=>{const a=b.mk.split(',').map(k=>PXM.get(k));return a.length>1?a:a[0]},MG=new Map();
  B.forEach((b,k)=>{const o0=b.l[0],n=b.l.length,nv=o0.geometry.attributes.position?o0.geometry.attributes.position.count:0,mg=pxMergeable(o0)&&n*nv<=24000&&(n<=8||nv<=60),G=mg?o0.geometry:smpGet(o0,n);tri+=tc(G)*n;
   if(mg){for(const o of b.l){const mk=b.mk+'|'+b.ly;let g=MG.get(mk);if(!g)MG.set(mk,g={mk:b.mk,l:[]});g.l.push(o)}return}
-  if(n>1&&o0.isMesh&&!o0.isSkinnedMesh){let I=PXC.inst.get(k);if(!I||I.userData.cap<n){if(I){PXR.remove(I);I.dispose()}I=new THREE.InstancedMesh(G,mats(b),n);I.userData.cap=n;I.frustumCulled=false;if(b.neg){I.matrixAutoUpdate=false;I.matrix.copy(pxF)}PXC.inst.set(k,I);PXR.add(I)}
-   I.material=mats(b);if(I.geometry!==G)I.geometry=G;I.count=n;const a=I.instanceMatrix.array;for(let i=0;i<n;i++){M.multiplyMatrices(inv,b.l[i].matrixWorld);if(b.neg)M.premultiply(pxF);M.toArray(a,i*16)}I.instanceMatrix.needsUpdate=true;I.visible=true;used.add(I);
-   if(G!==b.g){const kf=k+'|voll';let F=PXC.inst.get(kf);if(!F||F.userData.cap<n){if(F){PXR.remove(F);F.dispose()}F=new THREE.InstancedMesh(b.g,mats(b),n);F.userData.cap=n;F.frustumCulled=false;if(b.neg){F.matrixAutoUpdate=false;F.matrix.copy(pxF)}PXC.inst.set(kf,F);PXR.add(F)}
-    F.material=mats(b);F.count=0;F.visible=true;used.add(F);if(!b.g.boundingSphere)b.g.computeBoundingSphere();const bs=b.g.boundingSphere;
-    PXL.push({I,F,n,A:a.slice(0,n*16),neg:b.neg,r:(bs.radius+bs.center.length())*o0.matrixWorld.getMaxScaleOnAxis(),dev:G.userData.dev||0,near:new Uint8Array(n).fill(2)})}
+  if(n>1&&o0.isMesh&&!o0.isSkinnedMesh){const mt=mats(b),lv=(sf,g)=>{let I=PXC.inst.get(k+sf);if(!I||I.userData.cap<n){if(I){PXR.remove(I);I.dispose()}I=new THREE.InstancedMesh(g,mt,n);I.instanceMatrix.setUsage(THREE.DynamicDrawUsage);I.userData.cap=n;I.frustumCulled=false;if(b.neg){I.matrixAutoUpdate=false;I.matrix.copy(pxF)}PXC.inst.set(k+sf,I);PXR.add(I)}
+    I.material=mt;if(I.geometry!==g)I.geometry=g;I.count=0;I.visible=false;used.add(I);return I};
+   const gs=b.g;if(!gs.boundingSphere)gs.computeBoundingSphere();const bs=gs.boundingSphere,A=new Float32Array(n*16),C=new Float32Array(n*5),v=new THREE.Vector3();let rm=0;
+   for(let i=0;i<n;i++){M.multiplyMatrices(inv,b.l[i].matrixWorld);v.copy(bs.center).applyMatrix4(M);const sc=M.getMaxScaleOnAxis(),r=bs.radius*sc;C.set([v.x,v.y,v.z,r,sc],i*5);if(r>rm)rm=r;if(b.neg)M.premultiply(pxF);M.toArray(A,i*16)}
+   const du=g=>(g.userData.dev||0)/(g.userData.sc||1),L=[{m:lv('',gs),t:tc(gs),dev:0}];let s1=0;if(G!==gs){L.push({m:lv('|1',G),t:tc(G),dev:du(G)});s1=1}
+   const co=smcGet(o0,n,gs,G);if(co){co.L.forEach((g,i)=>L.push({m:lv('|g'+i,g),t:tc(g),dev:du(g)}));if(L[L.length-1].t>24)L.push({m:lv('|q',co.B),t:12,box:true})}
+   PXL.push({I:L[s1].m,F:L[0].m,n,A,C,L,s1,r:rm,dev:s1?G.userData.dev||0:0,st:new Uint8Array(n).fill(255),w:new Uint8Array(n),N:new Uint32Array(L.length),w0:0});
    return}
   for(const o of b.l){let P=PXC.one.get(o.id);if(!P){P=new o.constructor(G,o.material);P.matrixAutoUpdate=false;PXC.one.set(o.id,P);PXR.add(P)}if(P.geometry!==G)P.geometry=G;P.material=o.material;P.matrix.multiplyMatrices(inv,o.matrixWorld);P.matrixWorldNeedsUpdate=true;P.visible=true;used.add(P);
    if(G!==o.geometry){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();PXL.push({P,G,g0:o.geometry,box:o.geometry.boundingBox.clone().applyMatrix4(P.matrix),dev:G.userData.dev||0})}}});
@@ -117,13 +150,13 @@ function pxSync(){PXD=false;PXL=[];if(!world)return;if(!PXR){PXR=new THREE.Group
    if(G!==g0){if(!g0.boundingBox)g0.computeBoundingBox();PXL.push({P:p,G,g0,box:g0.boundingBox,dev:G.userData.dev||0})}})});
  PXR.children.forEach(c=>{if(!used.has(c))c.visible=false});PXT=tri}
 function pxDraw(){const W=world;let det=null;
- if(PXON&&W&&W.parent===Sc){try{if(PXD)pxSync();pxLod();det=W}catch(e){console.error('Schnelle Darstellung aus:',e);PXON=false;if(PXR)PXR.visible=false}}
+ if(PXON&&W&&W.parent===Sc){try{if(PXD)pxSync();pxTick();pxLod();det=W}catch(e){console.error('Schnelle Darstellung aus:',e);PXON=false;if(PXR)PXR.visible=false}}
  if(det){Sc.remove(W);PXR.matrix.copy(W.matrixWorld);PXR.matrixWorldNeedsUpdate=true;PXR.visible=true}
  try{R.render(Sc,Cam)}finally{if(det)Sc.add(det)}}
 /* Beim Drehen/Zoomen großer Szenen auf hochauflösenden Displays kurz mit einfacher Pixeldichte zeichnen – beim Loslassen wieder scharf */
 let pxLoT=0,pxIsLo=false;const pxDpr=()=>Math.min(devicePixelRatio||1,2);
-function pxLow(){clearTimeout(pxLoT);if(!pxIsLo&&PXT>1500000&&pxDpr()>1.2){pxIsLo=true;R.setPixelRatio(1);resize()}}
-function pxHigh(){clearTimeout(pxLoT);if(pxIsLo)pxLoT=setTimeout(()=>{pxIsLo=false;R.setPixelRatio(pxDpr());resize()},180)}
+function pxLow(){clearTimeout(pxLoT);pxHold=true;pxSum=pxCnt=0;if(!pxIsLo&&PXT>1500000&&pxDpr()>1.2){pxIsLo=true;R.setPixelRatio(1);resize()}}
+function pxHigh(){clearTimeout(pxLoT);pxHold=false;pxMove();if(pxIsLo)pxLoT=setTimeout(()=>{pxIsLo=false;R.setPixelRatio(pxDpr());resize()},180)}
 let pendFit=false,lastAll=false,curPre;
 const wide=()=>matchMedia('(min-width:700px) and (min-height:500px)').matches;
 function fit(all,pre){lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
@@ -164,7 +197,7 @@ function fit(all,pre){lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
 let fly=0;
 function flyTo(c,dist,ms,nd){cancelAnimationFrame(fly);const t0=performance.now(),a=Ctl.target.clone(),off=Cam.position.clone().sub(a),d0=off.length()||1,dir0=off.divideScalar(d0),d1=dist||d0,T=ms||700,q=nd?new THREE.Quaternion().setFromUnitVectors(dir0,nd):null,qi=new THREE.Quaternion(),dir=dir0.clone();
  /* weich: zügig los, sanft abbremsen (für alle Kamerafahrten gleich) */
- const step=now=>{let k=Math.min(1,Math.max(0,(now-t0)/T));k=1-Math.pow(1-k,3.2);Ctl.target.lerpVectors(a,c,k);if(q)dir.copy(dir0).applyQuaternion(qi.set(0,0,0,1).slerp(q,k));Cam.position.copy(Ctl.target).addScaledVector(dir,d0+(d1-d0)*k);Cam.lookAt(Ctl.target);Ctl.update();dirty=true;if(k<1)fly=requestAnimationFrame(step)};
+ const step=now=>{let k=Math.min(1,Math.max(0,(now-t0)/T));k=1-Math.pow(1-k,3.2);Ctl.target.lerpVectors(a,c,k);if(q)dir.copy(dir0).applyQuaternion(qi.set(0,0,0,1).slerp(q,k));Cam.position.copy(Ctl.target).addScaledVector(dir,d0+(d1-d0)*k);Cam.lookAt(Ctl.target);Ctl.update();dirty=true;if(k<1)pxMove();else pxMovT=0;if(k<1)fly=requestAnimationFrame(step)};
  fly=requestAnimationFrame(step)}
 /* Drehpunkt: Doppeltippen auf Lampe, Traverse oder Objekt – die Ansicht dreht danach um diesen Punkt */
 function setPivot(c){flyTo(c,0,380);if(pivM)Sc.remove(pivM);pivM=new THREE.Mesh(new THREE.SphereGeometry(Math.max(Cam.position.distanceTo(c)*.012,.02),16,12),new THREE.MeshBasicMaterial({color:0xffb000,depthTest:false,transparent:true,opacity:.9}));pivM.renderOrder=99;pivM.position.copy(c);Sc.add(pivM);clearTimeout(setPivot.t);setPivot.t=setTimeout(()=>{if(pivM){Sc.remove(pivM);pivM=null;dirty=true}},1600);dirty=true;$('#pivr').hidden=false;toast('Drehpunkt gesetzt – ⟲ oben setzt ihn zurück.')}
