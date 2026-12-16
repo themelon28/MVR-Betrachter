@@ -182,7 +182,7 @@ async function saveMvr(){const E=fx.filter(f=>f.edited&&f.el),rd=((ROT-ROT0)%360
 /* ===== DMX-Detailansicht je Universum (alle 512 Adressen, Bearbeiten) ===== */
 let dxU=null,dxA=null;
 const emptyU=u=>({u,l:[],occ:new Uint16Array(512),cnt:new Uint8Array(512),used:0,dbl:0,over:0,unk:0,mx:0,runs:[],fit:512,free:512});
-function fxRow(f){return'<div class="r"><b style="color:'+esc(f.col)+';min-width:3.2em;font-size:17px">'+cell(f.fid)+'</b><span>'+esc(f.name)+' · <b>'+f.u+'.'+f.a+(f.ch?'–'+(f.a+f.ch-1):'')+'</b> · '+esc(f.mode||'–')+' · '+(f.ch?f.ch+' Kanäle':'Kanalzahl unbekannt')+(f.clash?' · ⚠ Überschneidung':'')+'</span><button class="btn" data-e="'+f.i+'" type="button">Bearbeiten</button><button class="btn" data-g="'+f.i+'" type="button">In 3D</button></div>'}
+function fxRow(f){return'<div class="r" data-f="'+f.i+'" style="cursor:pointer"><b style="color:'+esc(f.col)+';min-width:3.2em;font-size:17px">'+cell(f.fid)+'</b><span>'+esc(f.name)+' · <b>'+f.u+'.'+f.a+(f.ch?'–'+(f.a+f.ch-1):'')+'</b> · '+esc(f.mode||'–')+' · '+(f.ch?f.ch+' Kanäle':'Kanalzahl unbekannt')+(f.clash?' · ⚠ Überschneidung':'')+'</span><button class="btn" data-e="'+f.i+'" type="button">Bearbeiten</button><button class="btn" data-g="'+f.i+'" type="button">In 3D</button></div>'}
 function showUni(u){dxU=u;const M=dmxModel(),m=M.find(x=>x.u===u)||emptyU(u),us=M.map(x=>x.u),pv=us.filter(x=>x<u).pop(),nx=us.find(x=>x>u);
  $('#dxt').textContent='Universum '+u;$('#dxp').disabled=pv==null;$('#dxn').disabled=nx==null;$('#dxp').dataset.u=pv==null?'':pv;$('#dxn').dataset.u=nx==null?'':nx;
  $('#dxs').innerHTML=m.used+' / 512 belegt · '+(m.fit?'nächste freie Adresse <b>'+(m.mx+1)+'</b> · dort passen noch <b>'+m.fit+'</b> Kanäle':'<b>bis 512 belegt</b>')+(m.free!==m.fit?' · '+(m.free-m.fit)+' frei in Lücken':'')+(m.dbl?' · ⚠ '+m.dbl+' doppelt belegt':'')+(m.over?' · ⚠ '+m.over+' über 512 hinaus':'')+(m.unk?' · '+m.unk+' ohne Kanalzahl':'');
@@ -195,8 +195,8 @@ function showUni(u){dxU=u;const M=dmxModel(),m=M.find(x=>x.u===u)||emptyU(u),us=
  $('#dxi').innerHTML=inf;$('#dxl').innerHTML='<b>'+m.l.length+' Lampen in Universum '+u+'</b>'+m.l.slice().sort((a,b)=>a.a-b.a).map(fxRow).join('');$('#dmxd').hidden=false}
 function refreshDmx(){if(!document.body.classList.contains('xt'))try{showTrv()}catch(e){}if(TV)try{trvInfo()}catch(e){}if(dmxOn())showDmx();if(!$('#dmxd').hidden)showUni(dxU)}
 $('#dmxl').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(b){dxA=null;showUni(+b.dataset.u);$('#dxb').scrollTop=0}});
-$('#dxg').onclick=e=>{const c=e.target.closest('i[data-a]');if(c){dxA=+c.dataset.a;showUni(dxU)}};
-$('#dxb').addEventListener('click',e=>{const b=e.target.closest('[data-e],[data-g]');if(!b)return;if(b.dataset.e!=null)openEdit([+b.dataset.e]);else{$('#dmxd').hidden=true;document.body.classList.remove('dmxo');to3d(+b.dataset.g)}});
+$('#dxg').onclick=e=>{const c=e.target.closest('i[data-a]');if(c){dxA=+c.dataset.a;showUni(dxU);const f=lpAt(dxU,dxA);if(f)lampPop(f.i)}};
+$('#dxb').addEventListener('click',e=>{const b=e.target.closest('[data-e],[data-g]');if(!b){const r=e.target.closest('#dxi [data-f],#dxl [data-f]');if(r)lampPop(+r.dataset.f);return}if(b.dataset.e!=null)openEdit([+b.dataset.e]);else{$('#dmxd').hidden=true;document.body.classList.remove('dmxo');to3d(+b.dataset.g)}});
 $('#dxp').onclick=$('#dxn').onclick=e=>{const u=e.currentTarget.dataset.u;if(u){dxA=null;showUni(+u)}};$('#dxc').onclick=()=>pop($('#dmxd'),false);
 /* ===== Filter: nur bestimmte Layer / Lampentypen zeigen ===== */
 let LAYS=[],SM={},curFile=null;const FL={lay:new Set(),typ:new Set()},tkey=f=>f.type||f.spec||'?';
@@ -223,3 +223,28 @@ $('#fld').addEventListener('change',e=>{const c=e.target;if(c.dataset.lay!==unde
 $('#fld').addEventListener('click',e=>{const b=e.target;if(b.id==='fld'){$('#fld').hidden=true;return}const k=b.dataset.all||b.dataset.none;if(!k)return;const S=FL[k];S.clear();
  if(b.dataset.none)document.querySelectorAll('#fl'+k+' input').forEach(i=>S.add(i.dataset[k]));applyFilter();fillFilter()});
 $('#flx').onclick=$('#flx2').onclick=()=>{$('#fld').hidden=true};$('#mfilt').onclick=$('#fbe').onclick=openFilter;$('#fbr').onclick=()=>{FL.lay.clear();FL.typ.clear();applyFilter()};
+
+/* Lampen-Info im DMX-Patch (ab 3.16): Tipp auf eine belegte Adresse (Raster), eine Lampe im Balken der Übersicht oder eine Zeile der Liste öffnet
+ ein Pop-up mit allen Angaben. ◀ ▶ (oder Wischen, Pfeiltasten) = vorige/nächste Lampe im selben Universum nach Adresse. Schließen: ✕, daneben tippen,
+ Esc oder Zurück. Die Liste unter dem Raster bleibt unverändert; das Raster markiert die gezeigte Lampe mit. */
+let LP=null;
+const lpAt=(u,a)=>fx.find(f=>f.u===u&&f.a&&(f.ch?a>=f.a&&a<=f.a+f.ch-1:a===f.a));
+function lampPop(i){const f=fx[i];if(!f)return;const L=fx.filter(x=>x.u===f.u&&x.a).sort((a,b)=>a.a-b.a||nat(a.fid||a.name,b.fid||b.name));let k=L.indexOf(f);if(k<0){L.unshift(f);k=0}LP={L,k};lpShow()}
+function lpShow(){if(!LP)return;const{L,k}=LP,f=L[k];let pos=null,tr=null;try{f.g.updateMatrixWorld(true);const p=f.g.getWorldPosition(new THREE.Vector3());pos=p.x.toFixed(2)+' / '+p.y.toFixed(2)+' / '+p.z.toFixed(2)}catch(e){}try{tr=trOf(f)}catch(e){}
+ const end=f.ch?f.a+f.ch-1:0,r=[['Universum',f.u],['Adresse',f.a+(end>f.a?' – '+end:'')],['Modus',f.mode],['Kanäle',f.ch||'unbekannt'],['Typ',f.type],['Hersteller',f.mfr],['Layer',f.layer],['Traverse',tr?tr.g.label:'–'],['Position m (X/Y/Z)',pos],['3D-Modell',f.real?'ja':'nicht darstellbar']];
+ $('#lpt').textContent='Lampe '+(k+1)+' von '+L.length+' · Universum '+f.u;$('#lpp').disabled=k<=0;$('#lpn').disabled=k>=L.length-1;$('#lpj').hidden=!showJump();
+ $('#lpb').innerHTML='<div class="lph"><b style="color:'+esc(f.col)+'">'+cell(f.fid)+'</b>'+esc(f.name||'')+'</div><div class="lpg">'+r.map(([a,b])=>'<i>'+a+'</i><span>'+cell(b)+'</span>').join('')+'</div>'
+  +(f.clash&&f.cl&&f.cl.length?'<div class="lpw cr">⚠ Adressüberschneidung mit '+f.cl.map(c=>'<button class="lk" data-lp="'+c.i+'" type="button">FID '+esc(c.fid||'–')+' '+esc(c.name||'')+'</button>').join(', ')+'</div>':'')
+  +(f.notes&&f.notes.length?'<div class="lpw">'+f.notes.map(esc).join('<br>')+'</div>':'')+(note(f)?'<div class="dn">✎ '+esc(note(f))+'</div>':'');
+ $('#lpd').hidden=false;if(!$('#dmxd').hidden&&dxU===f.u&&dxA!==f.a){dxA=f.a;showUni(dxU)}}
+function lpClose(){$('#lpd').hidden=true;LP=null}
+const lpStep=d=>{if(!LP)return;const k=LP.k+d;if(k<0||k>=LP.L.length)return;LP.k=k;lpShow()};
+const lpGo=fn=>()=>{if(!LP)return;const i=LP.L[LP.k].i;lpClose();fn(i)};
+$('#lpx').onclick=lpClose;$('#lpp').onclick=()=>lpStep(-1);$('#lpn').onclick=()=>lpStep(1);
+$('#lpd').addEventListener('click',e=>{if(e.target.id==='lpd'){lpClose();return}const b=e.target.closest('[data-lp]');if(b)lampPop(+b.dataset.lp)});
+$('#lpe').onclick=lpGo(i=>openEdit([i]));
+$('#lp3').onclick=lpGo(i=>{$('#dmxd').hidden=true;document.body.classList.remove('dmxo');to3d(i)});
+$('#lpj').onclick=lpGo(i=>{$('#dmxd').hidden=true;document.body.classList.remove('dmxo');toPatch(i)});
+{let x0=null,y0=0;const d=$('#lpd');d.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY},{passive:true});
+ d.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)lpStep(dx<0?1:-1)},{passive:true})}
+addEventListener('keydown',e=>{if($('#lpd').hidden||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))return;if(e.key==='ArrowLeft'){lpStep(-1);e.preventDefault()}else if(e.key==='ArrowRight'){lpStep(1);e.preventDefault()}else if(e.key==='Escape')lpClose()});

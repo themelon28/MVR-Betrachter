@@ -3,7 +3,7 @@
    Beim Installieren meldet der Service Worker den Fortschritt an die Seite (Nachricht {t:'mvr-off', n, total, upd, ver, done}).
    Updates: Eine neue Fassung wird nur geladen und wartet. Eingeschaltet wird sie erst, wenn die Seite {t:'skip'} schickt
    (Nutzer hat „Aktualisieren“ gewählt). Bis dahin läuft die alte Fassung unverändert aus ihrem eigenen Cache. */
-const VER='3.15',V='mvr-978534ae82be',SHELL=['./','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png','js/01-grundlagen-dateien.js','js/02-datenmodell.js','js/03-3d.js','js/04-3d-schnell.js','js/05-oberflaeche.js','js/06-menue-messen-ansichten.js','js/07-sicherung-vergleich.js','js/08-ansicht-dmx-filter.js','js/09-zuschnitt-bereich.js','js/10-projekte.js','js/11-server-offline.js','js/12-pdf-patch.js','js/13-plan.js','js/14-etiketten.js','js/15-traversen-start.js','css/betrachter.css','libs/draco/draco_decoder.wasm','libs/draco/draco_wasm_wrapper.js','libs/fflate.js','libs/jspdf.plugin.autotable.min.js','libs/jspdf.umd.min.js','libs/meshopt_decoder.js','libs/meshopt_simplifier.js','libs/pdfjs.js','libs/pdfjs.worker.js','libs/three-bundle.js'];
+const VER='3.16',V='mvr-e49536f70444',SHELL=['./','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png','js/01-grundlagen-dateien.js','js/02-datenmodell.js','js/03-3d.js','js/04-3d-schnell.js','js/05-oberflaeche.js','js/06-menue-messen-ansichten.js','js/07-sicherung-vergleich.js','js/08-ansicht-dmx-filter.js','js/09-zuschnitt-bereich.js','js/10-projekte.js','js/11-server-offline.js','js/12-pdf-patch.js','js/13-plan.js','js/14-etiketten.js','js/15-traversen-start.js','css/betrachter.css','libs/draco/draco_decoder.wasm','libs/draco/draco_wasm_wrapper.js','libs/fflate.js','libs/jspdf.plugin.autotable.min.js','libs/jspdf.umd.min.js','libs/meshopt_decoder.js','libs/meshopt_simplifier.js','libs/pdfjs.js','libs/pdfjs.worker.js','libs/three-bundle.js'];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{
  const c=await caches.open(V),upd=(await caches.keys()).some(k=>k!==V&&/^mvr-/.test(k)),
   C=await self.clients.matchAll({includeUncontrolled:true,type:'window'}),
@@ -19,6 +19,7 @@ self.addEventListener('message',e=>{const d=e.data||{};
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(K=>Promise.all(K.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
  if(r.method!=='GET'||u.origin!==location.origin||/^\/(api|zertifikat|einrichtung|qr\.js)/.test(u.pathname))return;
+ if(/\.apk$|app-version\.json$/.test(u.pathname))return;   // Android-App und ihre Versionsangabe: immer frisch vom Netz, nie im Offline-Speicher
  const key=(r.mode==='navigate'||u.pathname==='/'||u.pathname==='/index.html')?'./':r;
  /* Aus dem Cache, ohne Erneuerung im Hintergrund: die eingeschaltete Fassung bleibt, bis der Nutzer das Update bestätigt. */
  e.respondWith(caches.open(V).then(async c=>{const hit=await c.match(key,{ignoreSearch:true});if(hit)return hit;

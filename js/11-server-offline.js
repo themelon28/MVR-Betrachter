@@ -162,3 +162,55 @@ $('#fm').onchange=async e=>{const files=[...e.target.files];e.target.value='';if
 $('#flist').onclick=async e=>{const x=e.target.closest('[data-x]');if(x){if(x.textContent==='✕'){x.textContent='Entfernen?';setTimeout(()=>{if(x.isConnected)x.textContent='✕'},3500);return}await fDel(x.dataset.x);if(curFile&&curFile.id===x.dataset.x)curFile=null;return showProj(curProj)}
  const row=e.target.closest('[data-f]');if(!row||busy)return;const r=await pList(),m=r.f.find(f=>f.id===row.dataset.f);if(!m)return;if(m.kind==='pdf'){const pb=await fGet(m.id);if(!pb){status('Datei fehlt im Speicher.',null,true);return}const sv=async()=>{await saveBlob(new Blob([pb],{type:'application/pdf'}),m.name);status('„'+m.name+'“ gespeichert'+(window.AndroidBridge?' (Ordner Downloads/MVR-Betrachter).':'.'))};busy=true;try{const d=await pdfView(pb,m.name);status(m.name+(d.more>0?' · nur die ersten 60 Seiten werden angezeigt':''));showPreview(d,m.name,sv,false)}catch(e){status('Anzeige nicht möglich ('+(e.message||e)+') – die Datei wird stattdessen gespeichert.',null,true);await sv()}busy=false;return}status('Lade „'+m.name+'“ aus dem Projekt …',2);const buf=await fGet(m.id);if(!buf){status('Datei fehlt im Speicher.',null,true);return}openFile(new File([buf],m.name),{id:m.id,pid:m.pid,srv:!!m.srvName,name:m.name})};
 beimStart(()=>{showHome(true);layout()});
+/* Android-App-Update über GitHub Pages (ab 3.16): Neben der Web-Fassung liegen MVR-Betrachter.apk und app-version.json ({ver,datum,groesse}).
+ Die App (AndroidBridge) fragt beim Start app-version.json ab; ist die Version neuer als VER, kommt „App-Update verfügbar“ mit „Herunterladen /
+ Später“. Herunterladen öffnet die APK im Browser (MainActivity leitet fremde Adressen an den Browser weiter), Android installiert sie über die
+ alte (gleiche Signatur, Projekte bleiben). „Später“ = keine Frage bis 5 Uhr morgens (mvr-apkspaet), Knopf im Menü (#mapk) und auf der
+ Startseite (#sapk) bleibt. Die Web-Fassung auf einem Android-Handy zeigt dort stattdessen „Android-App herunterladen“.
+ „Nach Updates suchen“ (#msuch, Menü „App & Info“): App → app-version.json; Browser → Service Worker sucht eine neue Fassung.
+ „Nicht mehr fragen“: localStorage mvr-apknie = installierte VER → kein Pop-up mehr (manuelle Suche geht). Ist eine andere Version installiert
+ (Update), gilt das nicht mehr und die Pop-ups kommen wieder.
+ Vorherige Version (app-version.json „vorher“, Datei MVR-Betrachter-vorher.apk): Android installiert keine ältere Version über eine neuere →
+ geführt: Alles sichern → App deinstallieren → ältere Version installieren → Alles einlesen (#mold, Menü). */
+const APK_URL='https://themelon28.github.io/MVR-Betrachter/';
+const verNum=v=>{const m=String(v||'').match(/^(\d+)\.(\d+)/);return m?+m[1]*1000+ +m[2]:0};
+let apkNew=null,apkAsked=0,apkOld=null;
+const apkNie=()=>{let v=null;try{v=localStorage.getItem('mvr-apknie')}catch(e){}if(!v)return false;if(v!==VER){try{localStorage.removeItem('mvr-apknie')}catch(e){}return false}return true};
+const apkWeb=()=>!!window.MVRWEB&&!window.AndroidBridge&&/Android/i.test(navigator.userAgent);
+function apkBtns(){for(const s of['#mapk','#sapk']){const b=$(s);if(!b)continue;
+ if(window.AndroidBridge){b.hidden=!apkNew||(s==='#sapk'&&apkNie());b.textContent='⬆ App-Update '+(apkNew?apkNew.ver+' ':'')+'herunterladen'}
+ else{b.hidden=!apkWeb();b.textContent='Android-App herunterladen'+(apkNew?' ('+apkNew.ver+')':'')}}
+ const o=$('#mold');if(o){o.hidden=!(window.AndroidBridge&&apkOld);o.textContent='↩ Vorherige Version '+(apkOld?apkOld.ver+' ':'')+'…'}}
+function apkGet(){const v=apkNew?apkNew.ver:VER;
+ if(window.AndroidBridge){status('Download startet im Browser … danach die Datei antippen und „Aktualisieren“ wählen.');location.href=APK_URL+'MVR-Betrachter.apk?v='+encodeURIComponent(v);return}
+ const a=document.createElement('a');a.href='MVR-Betrachter.apk?v='+encodeURIComponent(v);a.download='MVR-Betrachter-'+v+'.apk';document.body.appendChild(a);a.click();a.remove();
+ toast('Download gestartet. Danach die Datei antippen – Android fragt beim ersten Mal, ob der Browser Apps installieren darf.')}
+async function apkFetch(){const r=await fetch((window.AndroidBridge?APK_URL:'')+'app-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('Server antwortet '+r.status);const j=await r.json();if(!j||!j.ver)throw new Error('keine Versionsangabe');return j}
+async function apkCheck(hand){if(!window.AndroidBridge&&!apkWeb()){apkBtns();return null}
+ let j=null;try{j=await apkFetch()}catch(e){if(hand)throw e;apkBtns();return null}
+ if(apkWeb()){apkNew=j;apkBtns();return j}
+ apkNew=verNum(j.ver)>verNum(VER)?j:null;apkOld=j.vorher&&j.vorher.ver&&j.vorher.apk&&verNum(j.vorher.ver)<verNum(VER)?j.vorher:null;apkBtns();if(apkNew)apkAsk(hand);return j}
+async function apkAsk(hand){if(!apkNew)return;if(!hand&&(apkAsked||apkNie()||+(localStorage.getItem('mvr-apkspaet')||0)>Date.now()))return;
+ if(busy||!$('#cfd').hidden){if(!hand)setTimeout(()=>apkAsk(),5000);return}
+ apkAsked=1;const mb=apkNew.groesse?' ('+(apkNew.groesse/1048576).toFixed(1).replace('.',',')+' MB)':'';
+ const p=openList('App-Update verfügbar','<p>Version <b>'+esc(apkNew.ver)+'</b> der App ist da'+mb+'. Installiert ist '+esc(VER)+'.</p><p class="sup">„Herunterladen“ lädt die neue App im Browser. Danach die Datei antippen und „Aktualisieren“ / „Installieren“ wählen – deine Projekte und Einstellungen bleiben erhalten. Beim ersten Mal fragt Android, ob der Browser Apps installieren darf.</p><p class="sup">Bei „Später“ kommt die Frage erst morgen wieder; der Knopf „App-Update herunterladen“ (Menü und Startseite) bleibt.</p><div class="bt"><button class="btn ghost" id="apknie" type="button">Nicht mehr fragen</button></div><p class="sup">„Nicht mehr fragen“: kein Hinweis mehr, bis du selbst über Menü → „Nach Updates suchen“ ein Update installierst – danach kommen neue Versionen wieder als Hinweis.</p>','Herunterladen');
+ $('#cfno').textContent='Später';$('#apknie').onclick=()=>{try{localStorage.setItem('mvr-apknie',VER)}catch(e){}apkBtns();if(openList.done)openList.done(null)};
+ const ok=await p;if(ok)apkGet();else if(ok===null)toast('Kein Update-Hinweis mehr. Selbst suchen: Menü → „Nach Updates suchen“.');else{const d=new Date();d.setHours(5,0,0,0);if(d<=new Date())d.setDate(d.getDate()+1);try{localStorage.setItem('mvr-apkspaet',String(+d))}catch(e){}}}
+async function updSuch(){const b=$('#msuch');if(b.disabled)return;b.disabled=true;const t0=b.textContent;b.textContent='🔄 Suche Updates …';
+ try{if(window.AndroidBridge){const j=await apkCheck(true);if(!apkNew)toast('Die App ist aktuell (Version '+VER+(j&&j.ver!==VER?', online '+j.ver:'')+').');return}
+  const SWC=navigator.serviceWorker;const r=SWC&&window.isSecureContext?await SWC.getRegistration():null;
+  if(!r){toast(location.protocol==='file:'?'Lokale Fassung '+VER+' – sie wird mit web-bauen.ps1 erneuert, nicht über das Netz.':'In dieser Fassung ('+VER+') gibt es keine Update-Suche – Seite neu laden holt den neuesten Stand.');return}
+  if(navigator.onLine===false){toast('Keine Internetverbindung – Update-Suche nicht möglich.');return}
+  await r.update();for(let i=0;i<60&&r.installing;i++)await new Promise(z=>setTimeout(z,250));
+  if(r.waiting){swAsked=0;await swAsk(r.waiting,1)}else toast('Der Betrachter ist aktuell (Version '+VER+').')}
+ catch(e){toast('Update-Suche fehlgeschlagen: '+(e&&e.message||e))}
+ finally{b.disabled=false;b.textContent=t0}}
+$('#msuch').onclick=updSuch;
+async function apkBack(){if(!apkOld)return;const o=apkOld;
+ const p=openList('Zur Version '+esc(o.ver)+' zurück','<p>Falls die neue Version '+esc(VER)+' Fehler hat, kannst du zur vorherigen Version <b>'+esc(o.ver)+'</b> zurück. Android installiert eine ältere Version aber nicht über eine neuere – die App muss vorher deinstalliert werden. Damit dabei nichts verloren geht:</p>'
+  +'<ol><li><b>Alles sichern</b> (Knopf unten) – die Sicherungsdatei landet im Ordner Downloads.</li><li>„Version '+esc(o.ver)+' herunterladen“.</li><li>Die App <b>deinstallieren</b> (App-Symbol lange drücken → Deinstallieren).</li><li>Die heruntergeladene Datei antippen und installieren.</li><li>In der App auf der Startseite <b>„Alles einlesen“</b> und die Sicherung wählen.</li></ol>'
+  +'<div class="bt"><button class="btn" id="apkbak" type="button">Alles sichern</button></div><p class="sup">Die ältere Version meldet sich wieder mit „Update verfügbar“. Dort „Nicht mehr fragen“ wählen – später über Menü → „Nach Updates suchen“ wieder aktualisieren.</p>','Version '+esc(o.ver)+' herunterladen');
+ $('#apkbak').onclick=()=>{allExport()};
+ if(await p){status('Download der Version '+o.ver+' startet im Browser …');location.href=APK_URL+o.apk+'?v='+encodeURIComponent(o.ver)}}
+$('#mold').onclick=apkBack;for(const s of['#mapk','#sapk']){const b=$(s);if(b)b.onclick=()=>window.AndroidBridge?apkAsk(1):apkGet()}
+beimStart(()=>{apkBtns();if(window.AndroidBridge||apkWeb())setTimeout(()=>apkCheck().catch(()=>{}),2500)});

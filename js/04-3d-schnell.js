@@ -17,17 +17,17 @@ let SMPON=localStorage.getItem('mvr-simp')!=='0',SMP=new WeakMap(),SMPQ=[],SMPA=
 function smpOk(o,g=o.geometry){const m=o.material;return!!(o.isMesh&&!o.isSkinnedMesh&&!o.isInstancedMesh&&!Array.isArray(m)&&g&&g.attributes.position&&!g.morphAttributes.position&&!(g.groups&&g.groups.length>1)&&!(m&&(m.map||m.vertexColors))&&g.drawRange.start===0&&g.drawRange.count===Infinity)}
 function smpGet(o,n=1,g=o.geometry,s){if(!SMPON||!smpOk(o,g))return g;const e=SMP.get(g);if(e)return e===1?g:e;
  const tri=(g.index?g.index.count:g.attributes.position.count)/3;if(tri<400||(tri<SMP_MIN&&tri*n<SMP_SUM)){SMP.set(g,1);return g}
- if(!SMPQ.some(q=>q.g===g)){SMPQ.push({g,s:s||o.matrixWorld.getMaxScaleOnAxis()||1});smpRun()}return g}
+ if(!SMPQ.some(q=>q.g===g)){SMPQ.push({g,s:s||o.matrixWorld.getMaxScaleOnAxis()||1,w:tri});SMPW+=tri;smpRun()}return g}
 function smpRun(){if(SMPT)return;SMPT=setTimeout(async()=>{
  try{if(!window.MeshoptSimplifier){SMPL=SMPL||lib(['libs/meshopt_simplifier.js','https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_simplifier.js','https://unpkg.com/meshoptimizer@0.22.0/meshopt_simplifier.js']);await SMPL}
-  await MeshoptSimplifier.ready;MeshoptSimplifier.useExperimentalFeatures=true /* für „Prune“: winzige lose Teile in groben Stufen weglassen */}catch(e){console.warn('Vereinfachen nicht möglich:',e);SMPON=false;SMPQ=[];SMPT=0;return}
- const t0=performance.now();while(SMPQ.length&&performance.now()-t0<100){const q=SMPQ.shift(),g=q.g;if(q.c){smcMake(q);continue}let G=null;try{G=smpMake(g,q.s)}catch(e){console.warn('Vereinfachen:',e)}SMP.set(g,G||1);if(G)SMPA.push(G)}
- SMPT=0;if(SMPQ.length)smpRun();else pxDirty()},40)}
+  await MeshoptSimplifier.ready;MeshoptSimplifier.useExperimentalFeatures=true /* für „Prune“: winzige lose Teile in groben Stufen weglassen */}catch(e){console.warn('Vereinfachen nicht möglich:',e);SMPON=false;SMPQ=[];SMPT=0;smpProg();return}
+ const t0=performance.now();while(SMPQ.length&&performance.now()-t0<100){const q=SMPQ.shift(),g=q.g;SMPWD+=q.w||0;if(q.c){smcMake(q);continue}let G=null;try{G=smpMake(g,q.s)}catch(e){console.warn('Vereinfachen:',e)}SMP.set(g,G||1);if(G)SMPA.push(G)}
+ SMPT=0;if(SMPQ.length)smpRun();else pxDirty();smpProg()},40)}
 /* Grobe Stufen für gebündelte Stücke, die auf dem Bildschirm klein sind: 3 % und 10 % der Modellgröße (nachgemessen wie oben), dazu ein
  einfacher Quader für alles unter 3 Pixel. Gezeichnet werden sie nur, wenn die Abweichung unter 1 Pixel bleibt (pxLod). */
 const SMC_LIM=[.03,.1],triOf=g=>(g.index?g.index.count:g.attributes.position?g.attributes.position.count:0)/3;
 function smcGet(o,n,g,G){if(!SMPON||!smpOk(o,g)||SMP.get(g)===undefined)return null;const e=SMC.get(g);if(e)return e;const t=triOf(G);if(t<40||t*n<4000)return null;
- if(!SMPQ.some(q=>q.c===g)){SMPQ.push({g:G,c:g,s:o.matrixWorld.getMaxScaleOnAxis()||1});smpRun()}return null}
+ if(!SMPQ.some(q=>q.c===g)){SMPQ.push({g:G,c:g,s:o.matrixWorld.getMaxScaleOnAxis()||1,w:t*.7});SMPW+=t*.7;smpRun()}return null}
 function smcMake(q){const L=[];let last=triOf(q.g);for(const lim of SMC_LIM){let G=null;try{G=smpMake(q.g,q.s,lim)}catch(e){console.warn('Grobe Stufe:',e)}if(G&&triOf(G)<last*.7){last=triOf(G);G.userData.dev+=q.g.userData.dev||0;G.userData.src=q.c;L.push(G);SMCA.push(G)}}
  const g=q.c;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox,s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),B=new THREE.BoxGeometry(s.x,s.y,s.z);B.translate(c.x,c.y,c.z);SMCA.push(B);SMC.set(g,{L,B})}
 function smpMake(g,sc,lim){const P=g.attributes.position,nv=P.count,ix=g.index,ni=ix?ix.count:nv;if(ni%3)return null;
@@ -69,7 +69,15 @@ function smpDev(V,S,k,R){const nt=S.length/3,lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0
     T.closestPointToPoint(p,q);const d=q.distanceToSquared(p);if(d<best){best=d;if(d<=mx)break}}}
   if(best>R2)return Infinity;if(best>mx)mx=best}
  return Math.sqrt(mx)}
-function smpClear(){SMPA.forEach(G=>G.dispose());SMPA=[];SMCA.forEach(G=>G.dispose());SMCA=[];SMC=new WeakMap();SMP=new WeakMap();SMPQ=[]}
+function smpClear(){SMPA.forEach(G=>G.dispose());SMPA=[];SMCA.forEach(G=>G.dispose());SMCA=[];SMC=new WeakMap();SMP=new WeakMap();SMPQ=[];smpProg()}
+/* Anzeige „3D wird optimiert … x %“ (ab 3.16): solange Modelle im Hintergrund vereinfacht werden, unten eine kleine Leiste, die nichts blockiert.
+ Fortschritt = erledigte / angemeldete Dreiecke. Kommen neue Aufträge hinzu (grobe Stufen), läuft die Zahl nie rückwärts. Erst nach kurzer
+ Ruhe ausblenden, weil auf die Vereinfachung gleich die groben Stufen folgen. Kleine Mengen (< 0,4 s Arbeit) zeigen gar nichts an. */
+let SMPW=0,SMPWD=0,SMPS=0,SMPH=0,SMPV=0;
+function smpProg(){const b=$('#optb');if(!b)return;const on=SMPQ.length>0&&SMPON;clearTimeout(SMPH);
+ if(on){if(!SMPS)SMPS=performance.now();if(b.hidden&&performance.now()-SMPS<400){SMPH=setTimeout(smpProg,420);return}
+  SMPV=Math.max(SMPV,Math.min(99,Math.round(100*SMPWD/Math.max(SMPW,1))));$('#optt').textContent='3D wird optimiert … '+SMPV+' %';$('#optp').style.width=Math.max(3,SMPV)+'%';b.hidden=false;return}
+ SMPH=setTimeout(()=>{if(SMPQ.length&&SMPON)return;if(!b.hidden){$('#optp').style.width='100%';$('#optt').textContent='3D optimiert ✓';setTimeout(()=>{if(!SMPQ.length)b.hidden=true},700)}SMPW=SMPWD=SMPS=SMPV=0},b.hidden?0:900)}
 function smpTxt(){if(typeof mRef==='function')mRef()}
 let PXL=[],PXLOD=true,PXCUL=true;   // Stücke mit Stufen; PXLOD=false erzwingt die vereinfachte Fassung, PXCUL=false zeichnet auch außerhalb des Bildes (beides nur für Tests/Vergleichsbilder)
 /* Beim Bewegen zu langsam (gemessene Bildzeit)? Dann stufenweise gröber: erlaubte Abweichung in Pixeln / Stücke unter so vielen Pixeln weglassen.
