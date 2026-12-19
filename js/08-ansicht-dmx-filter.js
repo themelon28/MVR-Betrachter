@@ -191,11 +191,13 @@ $('#dxp').onclick=$('#dxn').onclick=e=>{const u=e.currentTarget.dataset.u;if(u){
 let LAYS=[],SM={},curFile=null;const FL={lay:new Set(),typ:new Set()},tkey=f=>f.type||f.spec||'?';
 function shown(f){return!FL.lay.has(f.layer)&&!FL.typ.has(tkey(f))}
 const TRX=/truss|travers|pipe|rohr|leiter|ladder|tower|rigg/i;
-function classify(){wUpd();const tb=new THREE.Box3(),inv=new THREE.Matrix4(),mm=new THREE.Matrix4();
+/* lang und schlank = Traverse/Rohr */
+function slimObj(o){const B=new THREE.Box3(),tb=new THREE.Box3(),inv=new THREE.Matrix4(),mm=new THREE.Matrix4();inv.copy(o.matrixWorld).invert();
+ (function rec(x){if(x!==o&&(x.userData.fid!==undefined||x.userData.el))return;if(x.isMesh&&x.geometry){if(!x.geometry.boundingBox)x.geometry.computeBoundingBox();if(!x.geometry.boundingBox.isEmpty())B.union(tb.copy(x.geometry.boundingBox).applyMatrix4(mm.multiplyMatrices(inv,x.matrixWorld)))}x.children.forEach(rec)})(o);
+ if(B.isEmpty())return false;const d=B.getSize(new THREE.Vector3()).toArray().sort((a,b)=>b-a);/* 0,1 mm Spielraum: genau 1 m breite Teile dürfen nicht je nach Rundung mal so, mal so zählen */const e=1e-4;return d[0]>=2-e&&d[1]<=1+e&&d[0]>=4*d[1]-e}
+function classify(){wUpd();
  world.traverse(o=>{const el=o.userData.el;if(!el||o.userData.fid!==undefined)return;let ly='';for(let x=o;x;x=x.parent)if(x.userData.layer!=null){ly=x.userData.layer;break}
-  let tr=el.tagName==='Truss'||TRX.test(el.getAttribute('name')||'')||/rigg|truss|travers/i.test(ly);
-  if(!tr){const B=new THREE.Box3();inv.copy(o.matrixWorld).invert();(function rec(x){if(x!==o&&(x.userData.fid!==undefined||x.userData.el))return;if(x.isMesh&&x.geometry){if(!x.geometry.boundingBox)x.geometry.computeBoundingBox();if(!x.geometry.boundingBox.isEmpty())B.union(tb.copy(x.geometry.boundingBox).applyMatrix4(mm.multiplyMatrices(inv,x.matrixWorld)))}x.children.forEach(rec)})(o);
-   if(!B.isEmpty()){const d=B.getSize(new THREE.Vector3()).toArray().sort((a,b)=>b-a);tr=d[0]>=2&&d[1]<=1&&d[0]>=4*d[1]}} /* lang und schlank = Traverse/Rohr */
+  const tr=trName(el,ly)||slimObj(o);
   o.userData.tr=tr;if(tr)o.userData.truss=1})}
 function indexScene(){classify();SM={};world.children.forEach(L=>{const n=L.userData.layer;if(n==null)return;const a=SM[n]=SM[n]||[];(function rec(o){if(o.userData.fid!==undefined)return;if(o.isMesh)a.push(o);o.children.forEach(rec)})(L)})}
 function updFbar(){const a=FL.lay.size,b=FL.typ.size;$('#fbar').hidden=!(a||b);$('#fbt').textContent='Filter aktiv: '+[a?a+' Layer':'',b?b+' Lampentyp'+(b>1?'en':''):''].filter(Boolean).join(' und ')+' ausgeblendet · '+fx.filter(shown).length+' von '+fx.length+' Lampen sichtbar'}

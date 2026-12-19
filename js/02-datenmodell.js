@@ -4,21 +4,26 @@
 // Szene + Geräteliste aus der MVR-Datei (Abschnitt 2)
 'use strict';
 /* ===== 2. DATENMODELL: Szene + Geräteliste aus der MVR-Datei ===== */
-async function buildScene(buf,prog){
+/* Datei entpacken und Szenenbeschreibung lesen, noch nichts aufbauen. Gelesene Modelle bleiben gemerkt (g3, gdtf), die Import-Auswahl (05b) und buildScene teilen sie sich. */
+async function prepScene(buf,prog){
  const warns=[],warn=m=>{if(!warns.includes(m))warns.push(m)};
  prog('Entpacke MVR-Archiv …',10);const z=await unzipA(buf,'Die Datei'),L=lmap(z);await sleep();
  const gx=pick(z,L,'GeneralSceneDescription.xml');if(!gx)throw new Error('GeneralSceneDescription.xml fehlt – keine gültige MVR-Datei.');
  prog('Lese Szenenbeschreibung …',18);const doc=parseXml(gx,'GeneralSceneDescription.xml'),rt=doc.documentElement;
  if(rt.tagName!=='GeneralSceneDescription')throw new Error('Wurzelknoten „GeneralSceneDescription“ fehlt.');
  const vM=rt.getAttribute('verMajor'),ver=vM?vM+'.'+rt.getAttribute('verMinor'):null,prov=((rt.getAttribute('provider')||'')+' '+(rt.getAttribute('providerVersion')||'')).trim();
- const sym={},g3={},gdtf=makeGdtf(z,L),wr=new THREE.Group(),fx=[];let curLayer='',yT=performance.now();
+ const sym={},g3={},gdtf=makeGdtf(z,L);
  for(const s of doc.getElementsByTagName('Symdef'))sym[(s.getAttribute('uuid')||'').toLowerCase()]=s;
- const total=doc.querySelectorAll('Fixture,Truss,Support,VideoScreen,Projector,SceneObject,FocusPoint').length||1;let n=0;
  const mvrGeo=f=>g3[f]||(g3[f]=(async()=>{if(/\.gltf$/i.test(f))throw new Error('„'+f+'“: ungepacktes glTF wird nicht unterstützt (nur GLB).');const b=pick(z,L,f);if(!b)throw new Error('Geometriedatei „'+f+'“ fehlt im MVR-Archiv.');return parse3d(b,/\.glb$/i.test(f),0)})());
  const grp=(el,p)=>{const g=new THREE.Group();g.matrixAutoUpdate=false;g.matrix.copy(mvrMat(el));p.add(g);return g};
  async function geos(list,p,dep){if(list)for(const c of list.children){
   if(c.tagName==='Geometry3D'){const g=grp(c,p),f=c.getAttribute('fileName')||'';try{g.add((await mvrGeo(/\.\w+$/.test(f)?f:f+'.3ds')).clone(true))}catch(e){warn(e.message||String(e))}}
   else if(c.tagName==='Symbol'){const sd=sym[(c.getAttribute('symdef')||'').toLowerCase()],g=grp(c,p);if(!sd)warn('Symdef zu Symbol „'+c.getAttribute('uuid')+'“ fehlt.');else if(dep<8)await geos(kid(sd,'ChildList'),g,dep+1)}}}
+ return{z,L,doc,ver,prov,warns,warn,gdtf,grp,geos}}
+/* P = Ergebnis von prepScene, sel = Import-Auswahl (05b), leer = alles */
+async function buildScene(P,prog,sel){
+ const{z,L,doc,ver,prov,warns,warn,gdtf,grp,geos}=P,rule=sel&&!impAll(sel)?impRule(sel,await impScan(P,prog)):null,skip=[],wr=new THREE.Group(),fx=[];let curLayer='',yT=performance.now();
+ const total=doc.querySelectorAll('Fixture,Truss,Support,VideoScreen,Projector,SceneObject,FocusPoint').length||1;let n=0;
  async function fixture(el,g,t){
   const spec=txt(el,'GDTFSpec'),mode=txt(el,'GDTFMode'),pat=t==='Fixture'||!!kid(el,'Addresses'),ad=kids(kid(el,'Addresses'),'Address'),
   a=addr(((ad.find(x=>(x.getAttribute('break')||'0')==='0')||ad[0])||{}).textContent),
@@ -34,12 +39,12 @@ async function buildScene(buf,prog){
  async function walk(list,p){if(!list)return;
   for(const el of list.children){const t=el.tagName;if(!/^(GroupObject|SceneObject|FocusPoint|Fixture|Support|Truss|VideoScreen|Projector)$/.test(t))continue;
    if(kid(el,'ChildPosition')){warn('„'+(el.getAttribute('name')||t)+'“: ChildPosition (Anbau an Geometrie) wird nicht unterstützt – Objekt übersprungen.');continue}
-   const g=grp(el,p);if(t!=='GroupObject')g.userData.el=el;if(t==='Truss'||(t!=='Fixture'&&t!=='GroupObject'&&/truss|travers|pipe|rohr/i.test(el.getAttribute('name')||'')))g.userData.truss=1;
+   const g=grp(el,p),inc=rule&&t!=='GroupObject'?rule(el):1;if(!inc){skip.push(el);n++;await walk(kid(el,'ChildList'),g);continue}if(t!=='GroupObject')g.userData.el=el;if(t==='Truss'||(t!=='Fixture'&&t!=='GroupObject'&&/truss|travers|pipe|rohr/i.test(el.getAttribute('name')||'')))g.userData.truss=1;
    if(t!=='GroupObject'&&++n&&performance.now()-yT>60){prog('Baue Szene … '+n+' von '+total+' Objekten',20+75*Math.min(n/total,1));await sleep();yT=performance.now()}
    const ge=kid(el,'Geometries');if(ge)await geos(ge,g,0);
    if(t==='Fixture'||txt(el,'GDTFSpec'))await fixture(el,g,t);
    await walk(kid(el,'ChildList'),g)}}
  const lays=[];for(const ly of doc.querySelectorAll('Scene > Layers > Layer')){curLayer=ly.getAttribute('name')||'(ohne Name)';lays.push(curLayer);const lg=grp(ly,wr);lg.userData.layer=curLayer;await walk(kid(ly,'ChildList'),lg)}
  fx.forEach(f=>f.notes.forEach(warn));
- return{world:wr,fx,warns,ver,prov,doc,z,L,layers:lays}}
+ return{skip,total:n,world:wr,fx,warns,ver,prov,doc,z,L,layers:lays}}
 

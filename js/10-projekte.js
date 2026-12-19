@@ -22,7 +22,7 @@ async function addRecent(file,stored,buf){try{let L=rGet(),e;
 function showRecent(){const L=rGet();$('#rbox').hidden=!L.length;$('#rlist').innerHTML=L.map((x,i)=>'<button class="pc" type="button" data-r="'+i+'"><b>'+esc(x.name)+'</b><span>'+mb(x.size||0)+' · '+dstr(x.t)+(x.k==='p'?(x.srv?' · Serverfassung':' · aus Projekt'):'')+'</span></button>').join('')}
 $('#rlist').onclick=async e=>{const b=e.target.closest('[data-r]');if(!b||busy)return;const L=rGet(),x=L[+b.dataset.r];if(!x)return;status('Lade „'+x.name+'“ …',2);let buf=null;try{buf=await fGet(x.id)}catch(er){}
  if(!buf){rSet(L.filter(y=>y!==x));showRecent();status('„'+x.name+'“ ist nicht mehr gespeichert und wurde aus der Liste entfernt.',null,true);return}
- openFile(new File([buf],x.name,{lastModified:x.lm||Date.now()}),x.k==='p'?{id:x.id,pid:x.pid,srv:!!x.srv,name:x.name}:null)};
+ openFile(new File([buf],x.name,{lastModified:x.lm||Date.now()}),x.k==='p'?{id:x.id,pid:x.pid,srv:!!x.srv,name:x.name}:null,{again:1})};
 $('#rclr').onclick=async()=>{const L=rGet();rSet([]);showRecent();await rDrop(L)};
 async function showHome(list){$('#start').hidden=false;$('#sback').hidden=!fx.length;$('#smsg').textContent='';$('#smsg').className='';
  if(!list&&curProj){return showProj(curProj)}curProj=null;$('#proj').hidden=true;$('#home').hidden=false;showRecent();

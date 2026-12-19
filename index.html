@@ -96,7 +96,7 @@
 <p>Woran werden die Lampen erkannt?</p><div class="pxg"><label class="f w">FID (Pultkanal)<select id="px_fid"></select></label><label class="f w">Universum<select id="px_u"></select></label><label class="f w">DMX-Adresse<select id="px_a"></select></label></div><p id="pxn"></p><div id="pxw"></div><label class="f w" id="pxq" hidden>Welcher Patch gilt?<select id="pxqs"><option value="">– bitte wählen –</option><option value="mvr">MVR: Adressen bleiben, nur Plugbox eintragen</option><option value="liste">Liste: Adressen aus der Liste übernehmen</option></select></label><div id="pxt"></div>
 <div class="bt"><button class="btn ghost" id="pxdel" type="button">Vorhandene entfernen</button><button class="btn ghost" id="pxc" type="button">Abbrechen</button><button class="btn" id="pxgo" type="button">Übernehmen</button></div></div></div>
 <div id="cld" hidden><div class="dlg"><div class="dh"><b>Spalten der Patch-Liste</b><button class="xb" id="clx" type="button" aria-label="Schließen">✕</button></div><p>Schalter: Spalte ein- oder ausblenden. Die drei Striche halten und ziehen: Reihenfolge ändern. Die FID steht immer vorn.</p><div id="clf"></div><div class="bt"><button class="btn ghost" id="clr" type="button">Standard</button><button class="btn" id="clok" type="button">Fertig</button></div></div></div>
-<div id="menu" hidden><button class="mi" id="mnav" type="button">Navigationspfeile im Pop-up</button><button class="mi" id="mundo" type="button">Rückgängig</button><button class="mi" id="mfilt" type="button">Ansicht filtern (Layer / Lampentyp)</button><button class="mi" id="mplug" type="button">Patch by FX importieren (Excel) …</button><div class="msep"></div>
+<div id="menu" hidden><button class="mi" id="mnav" type="button">Navigationspfeile im Pop-up</button><button class="mi" id="mundo" type="button">Rückgängig</button><button class="mi" id="mfilt" type="button">Ansicht filtern (Layer / Lampentyp)</button><button class="mi" id="mimp" type="button">Import-Auswahl ändern …</button><button class="mi" id="mplug" type="button">Patch by FX importieren (Excel) …</button><div class="msep"></div>
 <button class="mg" type="button">Lampen</button><div class="mgc"><button class="mi" id="mmulti" type="button">Mehrfachauswahl</button><button class="mi" id="medit" type="button">Lampen bearbeiten …</button><button class="mi" id="mhl" type="button">Änderungen hervorheben</button><button class="mi" id="mnotes" type="button">Notizen-Liste</button><button class="mi" id="mbig" type="button">Großschrift (FID, U/A)</button></div>
 <button class="mg" type="button">Daten übertragen</button><div class="mgc" style="--mh:330px"><button class="mi" id="mshare" type="button">Senden: an Gerät in der Nähe (Teilen …)</button><button class="mi" id="mpqr" type="button">Senden: Patch-Änderungen als QR-Code</button><button class="mi" id="mstex" type="button">Senden: als Datei speichern</button><div class="msep"></div><button class="mi" id="mrscan" type="button">Empfangen: QR-Code scannen</button><button class="mi" id="mstim" type="button">Empfangen: Datei einlesen</button></div>
 <button class="mg" type="button">3D-Ansicht</button><div class="mgc"><button class="mi" id="mfid" type="button">FID im 3D anzeigen</button><button class="mi" id="mmeas" type="button">Messen im 3D</button><button class="mi" id="mtrt" type="button">Reiter „Traversen“ anzeigen</button><button class="mi" id="mviews" type="button">Gemerkte Ansichten …</button></div>
@@ -157,12 +157,13 @@
 <!-- three.js r187 + OrbitControls/TDSLoader/GLTFLoader/DRACOLoader als ein klassisches Skript (gebaut mit three-bauen\three-bauen.ps1) -->
 <script src="libs/three-bundle.js"></script>
 <script src="libs/fflate.js" onerror="fb('https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js')"></script>
-<script>'use strict';const VER='3.17';</script>
+<script>'use strict';const VER='3.18';</script>
 <script src="js/01-grundlagen-dateien.js" charset="utf-8"></script>
 <script src="js/02-datenmodell.js" charset="utf-8"></script>
 <script src="js/03-3d.js" charset="utf-8"></script>
 <script src="js/04-3d-schnell.js" charset="utf-8"></script>
 <script src="js/05-oberflaeche.js" charset="utf-8"></script>
+<script src="js/05b-import-auswahl.js" charset="utf-8"></script>
 <script src="js/06-menue-messen-ansichten.js" charset="utf-8"></script>
 <script src="js/07-sicherung-vergleich.js" charset="utf-8"></script>
 <script src="js/08-ansicht-dmx-filter.js" charset="utf-8"></script>
