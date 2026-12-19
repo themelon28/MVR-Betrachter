@@ -23,54 +23,43 @@ new MutationObserver(updHint).observe($('#view'),{attributes:true,attributeFilte
 function setNav(on){navOn=on;$('#nav').hidden=true;document.body.classList.toggle('navon',on);updNav();placePanel();if(sel!=null&&fx[sel]&&(on||!$('#det3').hidden))panel(sel);upPnav()}
 function updNav(){const f=sel!=null&&fx[sel];$('#navl').innerHTML=f?'<b style="color:'+esc(f.col)+'">FID '+esc(f.fid||'–')+'</b> · '+esc(f.name):'Noch keine Lampe gewählt – ein Pfeil wählt die erste.'}
 function navTo(i){select(i,'nav');const tr=document.querySelector('#tb tr[data-i="'+i+'"]');if(tr)tr.scrollIntoView({block:'nearest'});if(!$('#det3').hidden||navOn)panel(i);updNav()}
-/* Traversen-Erkennung: Richtung = die Linie, auf der die meisten Lampen in einem schmalen Band liegen (Lampen beidseits der Traverse stören nicht), per Hauptachse verfeinert, sortiert nach Position entlang der Linie. */
-function trussNext(P,cur,dir,rank,hint,prefer){
- const n=P.length,A=p=>[p.x,p.y,p.z],c=A(P[cur]),sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(a[0],a[1],a[2]),unit=a=>{const l=len(a)||1;return[a[0]/l,a[1]/l,a[2]/l]},
- pf=prefer&&len(prefer)>.02?unit(prefer):null,
- /* Lampen in einem schmalen Band um die Linie o + t·v; t wird relativ zur aktuellen Lampe gemessen */
- band=(o,v,R)=>{const r=[];for(let i=0;i<n;i++){const d=sub(A(P[i]),o),t=dot(d,v),q=len([d[0]-v[0]*t,d[1]-v[1]*t,d[2]-v[2]*t]);if(i===cur||q<=R)r.push([i,dot(sub(A(P[i]),c),v),q])}return r};
- let v=null,hv=hint?unit(hint):null;
- {const near=[];for(let i=0;i<n;i++)if(i!==cur){const d=len(sub(A(P[i]),c));if(d>.02)near.push([d,i])}
-  if(!near.length)return -1;near.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-  /* Bewertung: zusammenhängende Reihe um die aktuelle Lampe. Kleiner Lampenabstand gewinnt (Traverse statt quer über mehrere Traversen), Reihen ab 3 Lampen schlagen bloße Paare. */
-  const score=u=>{const bm=band(c,u,.6),ts=bm.map(x=>x[1]).sort((a,b)=>a-b);if(ts.length<2)return 0;const fit=1-bm.reduce((s,x)=>s+x[2],0)/bm.length/.6; /* schräg durch eine Reihe gelegte Linien passen schlecht und verlieren */const gs=[];for(let i=1;i<ts.length;i++)if(ts[i]-ts[i-1]>.02)gs.push(ts[i]-ts[i-1]);gs.sort((a,b)=>a-b);
-   const lim=Math.max(1.2,2.5*(gs.length?gs[gs.length>>1]:1));let lo=ts.findIndex(t=>Math.abs(t)<1e-9),hi=lo;if(lo<0)return 0;
-   while(lo>0&&ts[lo]-ts[lo-1]<=lim)lo--;while(hi<ts.length-1&&ts[hi+1]-ts[hi]<=lim)hi++;const k=hi-lo+1;if(k<2)return 0;const g=Math.max(.5,(ts[hi]-ts[lo])/(k-1));
-   return((k>=3?1000:0)+k/(g*g))*fit*fit*(pf?1+.5*Math.abs(dot(u,pf)):1)};
-  let bs=0;for(const u of near.slice(0,12).map(x=>unit(sub(A(P[x[1]]),c))).concat([[1,0,0],[0,1,0],[0,0,1]])){const s=score(u);if(s>bs*1.0001){bs=s;v=u}}
-  /* Traverse aus der MVR gilt, wenn entlang ihr wirklich eine Lampenreihe liegt (nicht z. B. Bodenlampe neben einem Tower) */
-  if(hv&&score(hv)>=.5*bs)v=hv;else hv=null;if(!v)return -1}
- /* Mittellinie der Reihe bestimmen (Lampen hängen oft abwechselnd links/rechts bzw. oben/unten) */
- let o=c;for(let it=0;it<3;it++){const m=band(o,v,it?.6:.8).map(x=>A(P[x[0]]));if(m.length<2)break;const mu=[0,1,2].map(k=>m.reduce((s,p)=>s+p[k],0)/m.length);
-  if(!hv&&m.length>=3){const C=[[0,0,0],[0,0,0],[0,0,0]];m.forEach(p=>{const d=sub(p,mu);for(let a=0;a<3;a++)for(let b=0;b<3;b++)C[a][b]+=d[a]*d[b]});
-   let w=v;for(let k=0;k<30;k++)w=unit([0,1,2].map(a=>C[a][0]*w[0]+C[a][1]*w[1]+C[a][2]*w[2]));if(Math.abs(dot(w,v))>.8)v=dot(w,v)<0?w.map(x=>-x):w}
-  o=mu}
- /* Richtung: beim Weiterdrücken die Laufrichtung beibehalten (wichtig bei Bögen/Kreisen), sonst +X/+Y/+Z = vor */
- if(pf&&Math.abs(dot(v,pf))>.3){if(dot(v,pf)*dir<0)v=v.map(x=>-x)}else{const ax=[0,1,2].sort((a,b)=>Math.abs(v[b])-Math.abs(v[a]))[0];if(v[ax]<0)v=v.map(x=>-x)}
- const L=band(o,v,.6).map(([i,t])=>({i,k:Math.round(t*100)})).sort((a,b)=>a.k-b.k||rank[a.i]-rank[b.i]),j=L.findIndex(x=>x.i===cur)+dir;return L[j]?L[j].i:-1}
-let trussC=null,navLast=null;
-function trussList(){if(trussC)return trussC;trussC=[];wUpd();const tb=new THREE.Box3(),inv=new THREE.Matrix4(),mm=new THREE.Matrix4();
- world.traverse(o=>{if(!o.userData.truss)return;const B=new THREE.Box3();inv.copy(o.matrixWorld).invert();
-  (function rec(x){if(x!==o&&(x.userData.fid!==undefined||x.userData.truss))return;if(x.isMesh&&x.geometry){if(!x.geometry.boundingBox)x.geometry.computeBoundingBox();if(!x.geometry.boundingBox.isEmpty())B.union(tb.copy(x.geometry.boundingBox).applyMatrix4(mm.multiplyMatrices(inv,x.matrixWorld)))}x.children.forEach(rec)})(o);
-  if(B.isEmpty())return;const s=B.getSize(new THREE.Vector3()).toArray(),ax=s.indexOf(Math.max(...s)),r=s.slice().sort((a,b)=>b-a);if(!(r[0]>=2*r[1]))return;
-  const a=B.getCenter(new THREE.Vector3()),b=a.clone();a.setComponent(ax,B.min.getComponent(ax));b.setComponent(ax,B.max.getComponent(ax));trussC.push({a:a.applyMatrix4(o.matrixWorld),b:b.applyMatrix4(o.matrixWorld)})});
- return trussC}
-function trussDir(p){let best=null,bd=1.5;const ab=new THREE.Vector3(),ap=new THREE.Vector3(),q=new THREE.Vector3();
- for(const t of trussList()){ab.subVectors(t.b,t.a);const l2=ab.lengthSq();if(l2<.25)continue;const k=Math.max(0,Math.min(1,ap.subVectors(p,t.a).dot(ab)/l2)),d=q.copy(t.a).addScaledVector(ab,k).distanceTo(p);if(d<bd){bd=d;best=ab.clone().normalize().toArray()}}
- return best}
+/* ===== Steppen ◀ ▶ (neu ab 3.17) =====
+ Alle Lampen liegen in festen „Strecken“: zuerst je Traverse in Hängereihenfolge (wie im Hängeplan), danach die Lampen ohne Traverse als Reihen/Bögen/Kreise
+ (freeRows). Am Ende einer Strecke geht es auf der nächsten weiter, und zwar an deren näherem Ende; ab da läuft ▶ von diesem Ende weg (NAVD.flip).
+ Weil die Reihenfolge fest ist, führt ◀ immer genau zurück. Platzhalter ohne FID, Adresse und Modell werden übersprungen. */
+let NAVT=null,NAVD=null;
+const navDummy=f=>!f.real&&!f.fid&&!f.u,navPos=f=>new THREE.Vector3().setFromMatrixPosition(f.g.matrixWorld);
+/* Lampen ohne Traverse zu Reihen verbinden: kürzeste Verbindungen zuerst, höchstens zwei je Lampe, keine scharfen Knicke, keine großen Lücken */
+function freeRows(F){const n=F.length,P=F.map(navPos),near=new Array(n).fill(1e9),C=[],N=F.map(()=>[]),par=F.map((_,i)=>i),find=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i},num=f=>/^\d+$/.test(f.fid||'')?+f.fid:NaN;
+ for(let i=0;i<n;i++){const c=[];for(let j=0;j<n;j++)if(j!==i){const d=P[i].distanceTo(P[j]);if(d>.02&&d<near[i])near[i]=d;if(d<=8)c.push([d,j])}c.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);C.push(c.slice(0,14))}
+ const seen=new Set(),Q=[];C.forEach((c,x)=>c.forEach(([d,y])=>{const i=Math.min(x,y),j=Math.max(x,y),k=i*n+j;if(seen.has(k))return;seen.add(k);if(d>Math.max(2,3*Math.min(near[i],near[j])))return;
+  /* aufeinanderfolgende FIDs und gleicher Typ gehören eher in eine Reihe; Höhensprünge und fremde Typen aus einem anderen FID-Block eher nicht */
+  Q.push([i,j,(d+.5*Math.abs(P[i].z-P[j].z)+.01)*(Math.abs(num(F[i])-num(F[j]))===1?.15:1)*((F[i].type||'')===(F[j].type||'')?.9:Math.abs(num(F[i])-num(F[j]))>20?4:1)])}));
+ Q.sort((x,y)=>x[2]-y[2]||x[0]-y[0]||x[1]-y[1]);const a=new THREE.Vector3(),b=new THREE.Vector3(),straight=(i,j)=>N[i].every(k=>{a.subVectors(P[i],P[k]);b.subVectors(P[j],P[i]);return a.length()<.02||b.length()<.02||a.normalize().dot(b.normalize())>.45});
+ for(const[i,j]of Q){if(N[i].length>1||N[j].length>1||find(i)===find(j)||!straight(i,j)||!straight(j,i))continue;N[i].push(j);N[j].push(i);par[find(i)]=find(j)}
+ const done=new Set(),R=[];for(let i=0;i<n;i++){if(done.has(i)||N[i].length>1)continue;const c=[i];done.add(i);for(let k=i,q;(q=N[k].find(x=>!done.has(x)))!=null;k=q){c.push(q);done.add(q)}
+  const s=c[0],e=c[c.length-1],gap=P[s].distanceTo(P[e]),step=c.length>1?P[c[0]].distanceTo(P[c[1]]):0;
+  if(c.length>=5&&gap<=Math.max(1.2,2*step)){/* Kreis: bei der kleinsten FID beginnen, zur kleineren Nachbar-FID hin */
+   let m=0;c.forEach((x,k)=>{const q=F[x].fid,w=F[c[m]].fid;if(q&&(!w||nat(q,w)<0))m=k});let r=c.slice(m).concat(c.slice(0,m));if(nat(F[r[r.length-1]].fid,F[r[1]].fid)<0)r=[r[0]].concat(r.slice(1).reverse());R.push(r)}
+  else{/* wie bei Traversen: von links, von oben (Draufsicht), senkrecht von unten */
+   const v=b.subVectors(P[e],P[s]),x=Math.abs(v.x),y=Math.abs(v.y),z=Math.abs(v.z);if(z>x&&z>y?v.z<0:x>=y?v.x<0:v.y>0)c.reverse();R.push(c)}}
+ const key=r=>r.map(i=>F[i].fid||'').filter(Boolean).sort(nat)[0]||'';return R.map(r=>({k:key(r),p:P[r[0]],L:r.map(i=>F[i])})).sort((q,w)=>(!q.k-!w.k)||nat(q.k,w.k)||w.p.y-q.p.y||q.p.x-w.p.x||q.p.z-w.p.z)}
+function navTracks(){const T=trs();if(NAVT&&NAVT.T===T)return NAVT;wUpd();const S=T.ord.map(k=>({L:T.G[k].lamps.filter(f=>!navDummy(f)),n:T.G[k].label})).filter(s=>s.L.length);
+ freeRows(fx.filter(f=>!navDummy(f)&&T.of.get(f.i).g<0)).forEach(r=>S.push({L:r.L,n:''}));const at=new Map();S.forEach((s,k)=>s.L.forEach(f=>at.set(f.i,k)));return NAVT={T,S,at}}
 function navCalc(k,b){const f0=fx[b];if(!f0)return null;if(k==='up'||k==='dn'){const j=curList.indexOf(f0)+(k==='dn'?1:-1);return curList[j]&&j>=0?{j:curList[j].i}:null}
- /* hängt die Lampe an einer erkannten Traverse: genau deren Reihenfolge (wie im Hängeplan; vor = von links / von oben / von unten weg) */
- {const t=trOf(f0);if(t){const L=t.g.lamps.filter(f=>shown(f)&&f.g.visible),p=L.indexOf(f0)+(k==='next'?1:-1);return p>=0&&L[p]?{j:L[p].i}:null}}
- wUpd();fx.forEach(f=>{if(!f.p)f.p=new THREE.Vector3().setFromMatrixPosition(f.g.matrixWorld)});
- const rk=new Map(curList.map((f,i)=>[f.i,i])),a=f0.p,pf=navLast&&navLast.at===b?navLast.v.map(x=>k===navLast.k?x:-x):null,
- S=fx.filter(f=>shown(f)&&f.g.visible),jj=trussNext(S.map(f=>f.p),S.indexOf(f0),k==='next'?1:-1,S.map(f=>rk.has(f.i)?rk.get(f.i):1e6+f.i),trussDir(a),pf),j=jj>=0?S[jj].i:-1;
- if(j<0)return null;const q=fx[j].p;return{j,v:[q.x-a.x,q.y-a.y,q.z-a.z]}}
+ const N=navTracks(),ti=N.at.get(b);if(ti==null)return null;const D=NAVD&&NAVD.at===b?NAVD:{},dir=k==='next'?1:-1,on=f=>shown(f)&&f.g.visible,vis=s=>s.L.filter(f=>f===f0||on(f)),L=vis(N.S[ti]),q=L.indexOf(f0)+(D.flip?-dir:dir),nm=t=>N.S[t].n||'Ohne Traverse';
+ if(L[q])return{j:L[q].i,flip:!!D.flip,from:D.from};
+ /* über das Ende hinaus: zurück, woher man gerade kam – sonst zur nächsten Strecke, an ihr näheres Ende */
+ const R=D.from;if(R&&R.dir===-dir&&R.e===b&&fx[R.j]&&on(fx[R.j]))return{j:R.j,flip:R.flip,from:R.from,to:nm(N.at.get(R.j))};
+ for(let t=ti+dir;N.S[t];t+=dir){const M=vis(N.S[t]);if(!M.length)continue;const o=navPos(f0),e=M[M.length-1],end=M.length>1&&navPos(e).distanceTo(o)<navPos(M[0]).distanceTo(o)-.01,j=(end?e:M[0]).i;
+  return{j,flip:M.length>1?(end?dir>0:dir<0):!!D.flip,to:nm(t),from:{j:b,e:j,flip:!!D.flip,dir,from:D.from}}}
+ return null}
 function navStep(k){if(!fx.length)return;if(sel==null||!fx[sel]||!shown(fx[sel])||!fx[sel].g.visible){const f=curList.find(f=>f.g.visible);if(f)navTo(f.i);return}
- const r=navCalc(k,sel);if(!r){const t=k==='dn'?'Ende der Liste':k==='up'?'Anfang der Liste':'Ende der Traverse erreicht';$('#navl').textContent=t;if(!$('#det3').hidden)toast(t);return}
- if(r.v)navLast={at:r.j,k,v:r.v};panel.dir=k==='next'||k==='dn'?1:-1;navTo(r.j)}
+ const r=navCalc(k,sel);if(!r){const t=k==='dn'?'Ende der Liste':k==='up'?'Anfang der Liste':TV?'Ende der Traverse erreicht':k==='next'?'Letzte Lampe erreicht':'Erste Lampe erreicht';$('#navl').textContent=t;if(!$('#det3').hidden)toast(t);return}
+ NAVD=k==='next'||k==='prev'?{at:r.j,flip:r.flip,from:r.from}:null;panel.dir=k==='next'||k==='dn'?1:-1;navTo(r.j)}
 /* Pfeile im Lampen-Pop-up: jeder Knopf zeigt schon, wohin er springt (FID · Universum.Adresse) */
 /* Eine Reihe ◀ ▶ entlang der Traverse; die Patch-Reihenfolge ▲ ▼ nur, wenn sie andere Lampen ansteuert (sonst doppelt) */
-function navHtml(i){const lb=j=>{const f=fx[j];return'<b style="color:'+esc(f.col)+'">'+esc(f.fid||'–')+'</b><em>'+(f.u?f.u+'.'+f.a:'–')+'</em>'},bt=(k,ar,pre,r)=>'<button type="button" data-pn="'+k+'"'+(r?'':' disabled')+'><span class="pna">'+(pre?ar:'')+'</span><span class="pnt">'+(r?lb(r.j):'<em>Ende</em>')+'</span><span class="pna">'+(pre?'':ar)+'</span></button>';
+function navHtml(i){const lb=j=>{const f=fx[j];return'<b style="color:'+esc(f.col)+'">'+esc(f.fid||'–')+'</b><em>'+(f.u?f.u+'.'+f.a:'–')+'</em>'},bt=(k,ar,pre,r)=>'<button type="button" data-pn="'+k+'"'+(r?'':' disabled')+'><span class="pna">'+(pre?ar:'')+'</span><span class="pnt">'+(r?(r.to?'<small>'+esc(r.to)+'</small>':'')+lb(r.j):'<em>Ende</em>')+'</span><span class="pna">'+(pre?'':ar)+'</span></button>';
  const rp=navCalc('prev',i),rn=navCalc('next',i),ru=navCalc('up',i),rd=navCalc('dn',i),J=r=>r?r.j:-1,tch=matchMedia('(pointer:coarse)').matches;
  let h='<div class="pnc">'+(trOf(fx[i])?'Entlang der Traverse':'Benachbarte Lampen')+(tch?' <em>· auch wischen</em>':'')+'</div><div class="pnv">'+bt('prev','◀',1,rp)+bt('next','▶',0,rn)+'</div>';
  if(J(rp)!==J(ru)||J(rn)!==J(rd))h+='<div class="pnc">Patch-Reihenfolge</div><div class="pnv pn2">'+bt('up','▲',1,ru)+bt('dn','▼',0,rd)+'</div>';return'<div class="pnw">'+h+'</div>'}
@@ -182,7 +171,7 @@ async function saveMvr(){const E=fx.filter(f=>f.edited&&f.el),rd=((ROT-ROT0)%360
 /* ===== DMX-Detailansicht je Universum (alle 512 Adressen, Bearbeiten) ===== */
 let dxU=null,dxA=null;
 const emptyU=u=>({u,l:[],occ:new Uint16Array(512),cnt:new Uint8Array(512),used:0,dbl:0,over:0,unk:0,mx:0,runs:[],fit:512,free:512});
-function fxRow(f){return'<div class="r" data-f="'+f.i+'" style="cursor:pointer"><b style="color:'+esc(f.col)+';min-width:3.2em;font-size:17px">'+cell(f.fid)+'</b><span>'+esc(f.name)+' · <b>'+f.u+'.'+f.a+(f.ch?'–'+(f.a+f.ch-1):'')+'</b> · '+esc(f.mode||'–')+' · '+(f.ch?f.ch+' Kanäle':'Kanalzahl unbekannt')+(f.clash?' · ⚠ Überschneidung':'')+'</span><button class="btn" data-e="'+f.i+'" type="button">Bearbeiten</button><button class="btn" data-g="'+f.i+'" type="button">In 3D</button></div>'}
+function fxRow(f){return'<div class="r" data-f="'+f.i+'" style="cursor:pointer"><b style="color:'+esc(f.col)+';min-width:3.2em;font-size:17px">'+cell(f.fid)+'</b><span>'+esc(f.name)+' · <b>'+f.u+'.'+f.a+(f.ch?'–'+(f.a+f.ch-1):'')+'</b> · '+esc(f.mode||'–')+' · '+(f.ch?f.ch+' Kanäle':'Kanalzahl unbekannt')+(plug(f)?' · Plugbox <b>'+esc(plug(f))+'</b>':'')+(f.clash?' · ⚠ Überschneidung':'')+'</span><button class="btn" data-e="'+f.i+'" type="button">Bearbeiten</button><button class="btn" data-g="'+f.i+'" type="button">In 3D</button></div>'}
 function showUni(u){dxU=u;const M=dmxModel(),m=M.find(x=>x.u===u)||emptyU(u),us=M.map(x=>x.u),pv=us.filter(x=>x<u).pop(),nx=us.find(x=>x>u);
  $('#dxt').textContent='Universum '+u;$('#dxp').disabled=pv==null;$('#dxn').disabled=nx==null;$('#dxp').dataset.u=pv==null?'':pv;$('#dxn').dataset.u=nx==null?'':nx;
  $('#dxs').innerHTML=m.used+' / 512 belegt · '+(m.fit?'nächste freie Adresse <b>'+(m.mx+1)+'</b> · dort passen noch <b>'+m.fit+'</b> Kanäle':'<b>bis 512 belegt</b>')+(m.free!==m.fit?' · '+(m.free-m.fit)+' frei in Lücken':'')+(m.dbl?' · ⚠ '+m.dbl+' doppelt belegt':'')+(m.over?' · ⚠ '+m.over+' über 512 hinaus':'')+(m.unk?' · '+m.unk+' ohne Kanalzahl':'');
@@ -231,7 +220,7 @@ let LP=null;
 const lpAt=(u,a)=>fx.find(f=>f.u===u&&f.a&&(f.ch?a>=f.a&&a<=f.a+f.ch-1:a===f.a));
 function lampPop(i){const f=fx[i];if(!f)return;const L=fx.filter(x=>x.u===f.u&&x.a).sort((a,b)=>a.a-b.a||nat(a.fid||a.name,b.fid||b.name));let k=L.indexOf(f);if(k<0){L.unshift(f);k=0}LP={L,k};lpShow()}
 function lpShow(){if(!LP)return;const{L,k}=LP,f=L[k];let pos=null,tr=null;try{f.g.updateMatrixWorld(true);const p=f.g.getWorldPosition(new THREE.Vector3());pos=p.x.toFixed(2)+' / '+p.y.toFixed(2)+' / '+p.z.toFixed(2)}catch(e){}try{tr=trOf(f)}catch(e){}
- const end=f.ch?f.a+f.ch-1:0,r=[['Universum',f.u],['Adresse',f.a+(end>f.a?' – '+end:'')],['Modus',f.mode],['Kanäle',f.ch||'unbekannt'],['Typ',f.type],['Hersteller',f.mfr],['Layer',f.layer],['Traverse',tr?tr.g.label:'–'],['Position m (X/Y/Z)',pos],['3D-Modell',f.real?'ja':'nicht darstellbar']];
+ const end=f.ch?f.a+f.ch-1:0,r=[['Universum',f.u],['Adresse',f.a+(end>f.a?' – '+end:'')],['Modus',f.mode],['Kanäle',f.ch||'unbekannt'],['Typ',f.type],['Hersteller',f.mfr],['Layer',f.layer],['Traverse',tr?tr.g.label:'–'],['Position m (X/Y/Z)',pos],['3D-Modell',f.real?'ja':'nicht darstellbar']];if(plug(f))r.splice(3,0,['Plugbox',plug(f)]);
  $('#lpt').textContent='Lampe '+(k+1)+' von '+L.length+' · Universum '+f.u;$('#lpp').disabled=k<=0;$('#lpn').disabled=k>=L.length-1;$('#lpj').hidden=!showJump();
  $('#lpb').innerHTML='<div class="lph"><b style="color:'+esc(f.col)+'">'+cell(f.fid)+'</b>'+esc(f.name||'')+'</div><div class="lpg">'+r.map(([a,b])=>'<i>'+a+'</i><span>'+cell(b)+'</span>').join('')+'</div>'
   +(f.clash&&f.cl&&f.cl.length?'<div class="lpw cr">⚠ Adressüberschneidung mit '+f.cl.map(c=>'<button class="lk" data-lp="'+c.i+'" type="button">FID '+esc(c.fid||'–')+' '+esc(c.name||'')+'</button>').join(', ')+'</div>':'')

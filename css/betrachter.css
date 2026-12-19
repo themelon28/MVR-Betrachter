@@ -255,14 +255,13 @@ body[data-tab=dmx] #dmx{display:flex}body[data-tab=dmx] #view,body[data-tab=dmx]
 #dmxh .mx{margin-left:auto}#pivr{flex:0 0 40px!important;padding:0!important;font-size:17px!important;border-color:var(--a)!important;color:var(--a)!important}
 #hint{transition:opacity .25s}#dmxd{animation:zin .28s cubic-bezier(.2,.9,.3,1)}@keyframes zin{from{opacity:0;transform:scale(.94)}}
 @media (min-width:700px) and (min-height:500px){
-#view,#side,#dmx{transition:flex-basis .38s cubic-bezier(.3,.8,.25,1),opacity .28s ease,padding .38s ease}
 #view{flex:1 1 0%!important;min-width:0;min-height:0}#side,#dmx{flex:0 0 var(--sp,45%);min-width:0;min-height:0;position:static;border-left:1px solid var(--l)}
 body.xv #side,body.xv #dmx{flex-basis:100%;border-left-width:0}
 body.xv #view{display:block!important}body.xs #side,body.xd #dmx{display:flex!important}
 body.xv #view,body.xs #side,body.xd #dmx{flex:0 0 0%!important;padding:0!important;border-width:0!important;opacity:0;pointer-events:none;overflow:hidden}
 body.split #rseg{display:flex;position:absolute;z-index:3;top:8px;right:8px;width:calc(var(--sp,45%) - 16px);padding:3px;background:var(--cell);border:1px solid var(--l);border-radius:12px}
 body.split #side,body.split #dmx{padding-top:56px}
-body.maxed #tabs{display:flex;align-self:center;width:min(560px,calc(100% - 16px));animation:tabsin .32s ease}@keyframes tabsin{from{opacity:0;transform:translateY(-12px)}}}
+body.maxed #tabs{display:flex;align-self:center;width:min(560px,calc(100% - 16px))}}
 @media (min-width:700px) and (min-height:500px) and (orientation:portrait){#side,#dmx{border-left-width:0;border-top:1px solid var(--l)}body.split #rseg{top:calc(100% - var(--sp,45%) + 8px);left:8px;right:8px;width:auto}}
 @media (prefers-reduced-motion:reduce){#view,#side,#dmx{transition:none}#dmxd,body.maxed #tabs{animation:none}}
 /* --- „i“: Zusatzinfos klappen animiert auf und zu --- */
@@ -326,7 +325,7 @@ input[type=range].sl::-moz-range-track{height:16px;background:none;border-radius
 #stl3{position:absolute;inset:0;overflow:hidden;pointer-events:none}#stl3[hidden]{display:none}
 #stl3 b{position:absolute;left:0;top:0;padding:0 5px;border-radius:5px;font-size:11px;line-height:16px;white-space:nowrap;color:#111;background:#ffb547;box-shadow:0 1px 3px #0008}#stl3 b.o{background:#7fd3ff}#stl3 b.g{background:#fff;color:#111;font-size:13px;line-height:19px;padding:0 7px;border:2px solid #ff2d2d;font-weight:800;z-index:1}
 #cams .btn.act{background:var(--ab);color:#111;border-color:var(--a)}#stkb{padding:0 8px!important}#cams{flex-wrap:wrap}#cams .btn{flex:1 1 auto;min-width:0}#cams .mx,#cams #vwb{flex:0 0 40px}#lg,#msb{top:calc(var(--camh,34px) + 16px)!important}
-#trv{display:flex!important;flex-direction:column;flex:0 0 var(--sp,45%);min-width:0;min-height:0;border-left:1px solid var(--l);transition:flex-basis .38s cubic-bezier(.3,.8,.25,1),opacity .28s ease,padding .38s ease}
+#trv{display:flex!important;flex-direction:column;flex:0 0 var(--sp,45%);min-width:0;min-height:0;border-left:1px solid var(--l)}
 body.xv #trv{flex-basis:100%;border-left-width:0}
 body.xt #trv{flex:0 0 0%!important;padding:0!important;border-width:0!important;opacity:0;pointer-events:none;overflow:hidden}
 body.split #trv{padding-top:56px}body.drag #trv{transition:none}
@@ -353,12 +352,10 @@ body.trdo #cams .mx,body.trdo #vwb,body.trdo #fitm{display:none!important}
 /* ===== Bewegung und Feinschliff (3.13) =====
    Eine Kurve für alle Bewegungen: zügig los, lang und sanft auslaufend, ohne Überschwingen/Federn. */
 :root{--ease:cubic-bezier(.32,.72,0,1);--ease-o:cubic-bezier(.22,1,.36,1)}
-.sg{transition:transform .42s var(--ease),width .42s var(--ease);box-shadow:0 1px 2px #0003}
-.tab,.sbt,.rt{transition:color .32s var(--ease)}
-/* Reiterwechsel: neuer Inhalt gleitet aus der Richtung des Reiters herein */
-.tin-r{animation:tinr .42s var(--ease-o)}.tin-l{animation:tinl .42s var(--ease-o)}
-@keyframes tinr{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
-@keyframes tinl{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
+.sg{transition:transform .14s ease-out,width .14s ease-out;box-shadow:0 1px 2px #0003}
+.tab,.sbt,.rt{transition:none}
+/* Reiterwechsel (3.17): während des Umschaltens laufen keine Animationen; nur die Markierung rutscht kurz */
+body.tabsw header,body.tabsw #sb,body.tabsw #det,body.tabsw #side,body.tabsw #tabs,body.tabsw #qr,body.tabsw #fbar,body.tabsw #cbar,body.tabsw #msg,body.tabsw #det3,body.tabsw #hint{transition:none!important;animation:none!important}
 /* Aufklapp-Listen und Menü: ruhig einblenden statt aufploppen */
 #menu,#xsl,#jml,#vwl{animation:popin2 .3s var(--ease-o)}
 @keyframes popin2{from{opacity:0;transform:translateY(-8px) scale(.97)}to{opacity:1;transform:none}}
@@ -388,7 +385,7 @@ body.trdo #cams .mx,body.trdo #vwb,body.trdo #fitm{display:none!important}
 /* Ansichtsknöpfe im 3D nicht über die ganze Breite ziehen (große Bildschirme) */
 #cams .btn{max-width:136px}
 .dlg input[type=checkbox],.dlg input[type=checkbox]::after{transition-timing-function:var(--ease)}
-@media (prefers-reduced-motion:reduce){.tin-r,.tin-l,#menu,#xsl,#jml,#vwl,#dmxd,#det3:not([hidden]),.pcn.snr,.pcn.snl{animation:none}.sg{transition:none}}
+@media (prefers-reduced-motion:reduce){#menu,#xsl,#jml,#vwl,#dmxd,#det3:not([hidden]),.pcn.snr,.pcn.snl{animation:none}.sg{transition:none}}
 /* Stückelungs-Dialog (3.13) */
 #skd{position:fixed;inset:0;z-index:46;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px}#skd[hidden],#skq[hidden]{display:none}
 #sks{color:var(--t);font-weight:600}
@@ -431,3 +428,9 @@ body.light #skqh b,body.light .trw{color:#8a5d00}
 .lpg{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}.lpg i{color:var(--m);font-style:normal}.lpg span{overflow-wrap:anywhere}
 .lpw{margin-top:8px;font-size:13px;color:var(--m);overflow-wrap:anywhere}.lpw.cr{color:#ff6b6b}
 #lpb .dn{margin-top:8px}
+/* Plugbox-Import (3.17) */
+#pxd{position:fixed;inset:0;z-index:58;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px}#pxd[hidden],#pxsl[hidden],#pxq[hidden]{display:none}#pxq{border:1px solid var(--a);border-radius:10px;padding:8px}
+#pxd .dlg p{margin:2px 0}#pxf{color:var(--m);font-size:13px;overflow-wrap:anywhere}.pxg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pxg label{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:3px;font-size:13px}.pxg .xsb,#pxq .xsb{width:100%!important;max-width:none!important}#pxq{flex-direction:column;align-items:stretch}#pxd .dlg p b{font-size:inherit}
+#pxw{font-size:13px;color:var(--a);overflow-wrap:anywhere}#pxw div{margin-top:4px}#pxt table{width:100%;border-collapse:collapse;font-size:14px}#pxt th,#pxt td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--l)}#pxt small{color:var(--m)}
+#sbs{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}#sbs::-webkit-scrollbar{display:none}.sbt{flex:1 0 auto}.sbt[hidden]{display:none}
+.pnv .pnt{flex-wrap:wrap}.pnv .pnt small{flex:1 0 100%;font-size:11px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

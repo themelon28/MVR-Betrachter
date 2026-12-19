@@ -12,9 +12,9 @@ function bakHint(r,P){try{const B=bakGet(),now=Date.now(),D=864e5;let last=0;try
  const due=P.filter(p=>{const F=r.f.filter(f=>f.pid===p.id);if(!F.length)return false;const ch=Math.max(...F.map(f=>f.added||0)),b=B[p.id]||0;return ch>b&&now-(b||p.created||ch)>14*D});
  if(!due.length)return;$('#smsg').textContent='Tipp: '+(due.length===1?'Projekt „'+due[0].name+'“ wurde':due.length+' Projekte wurden')+' länger nicht gesichert. Eigene Projekte liegen nur auf diesem Gerät – im Projekt auf „Sichern“ tippen und die Datei woanders aufbewahren.';
  try{localStorage.setItem('mvr-bakhint',String(now))}catch(e){}}catch(e){}}
-async function projPack(id){const r=await pList(),p=r.p.find(x=>x.id===id);if(!p)return null;const FA=r.f.filter(f=>f.pid===id).sort((a,b)=>a.added-b.added),F=FA.filter(f=>f.kind!=='pdf'),PD=FA.filter(f=>f.kind==='pdf'),out={},man={app:'MVR-Betrachter',format:1,version:VER,name:p.name,created:p.created,saved:Date.now(),files:[],pdfs:[],notes:{},views:{}},V=vwAll(),phK=new Set();for(let i=0;i<PD.length;i++){const b=await fGet(PD[i].id);if(!b)continue;const fn='pdf/'+i+'.pdf';out[fn]=[new Uint8Array(b),{level:6}];man.pdfs.push({file:fn,name:PD[i].name,added:PD[i].added})}
+async function projPack(id){const r=await pList(),p=r.p.find(x=>x.id===id);if(!p)return null;const FA=r.f.filter(f=>f.pid===id).sort((a,b)=>a.added-b.added),F=FA.filter(f=>f.kind!=='pdf'),PD=FA.filter(f=>f.kind==='pdf'),out={},man={app:'MVR-Betrachter',format:1,version:VER,name:p.name,created:p.created,saved:Date.now(),files:[],pdfs:[],notes:{},plug:{},views:{}},V=vwAll(),phK=new Set();for(let i=0;i<PD.length;i++){const b=await fGet(PD[i].id);if(!b)continue;const fn='pdf/'+i+'.pdf';out[fn]=[new Uint8Array(b),{level:6}];man.pdfs.push({file:fn,name:PD[i].name,added:PD[i].added})}
  for(let i=0;i<F.length;i++){status('Sichere „'+F[i].name+'“ … ('+(i+1)+' von '+F.length+')',10+80*i/F.length);await sleep();const buf=await fGet(F[i].id);if(!buf)continue;const fn='mvr/'+i+'.mvr';out[fn]=[new Uint8Array(buf),{level:0}];man.files.push({file:fn,name:F[i].name,added:F[i].added});if(V[F[i].name])man.views[F[i].name]=V[F[i].name];
-  try{readPatch(buf).forEach(x=>{if(NOTES[x.uuid])man.notes[x.uuid]=NOTES[x.uuid];if(PHN[x.uuid])phK.add(x.uuid)})}catch(e){}}
+  try{readPatch(buf).forEach(x=>{if(NOTES[x.uuid])man.notes[x.uuid]=NOTES[x.uuid];if(PLUGS[x.uuid])man.plug[x.uuid]=PLUGS[x.uuid];if(PHN[x.uuid])phK.add(x.uuid)})}catch(e){}}
  man.photos={};for(const k of phK){const A=await phGet(k);if(!A.length)continue;man.photos[k]=A.map((b,i)=>{const fn='foto/'+k+'_'+i+'.jpg';out[fn]=[new Uint8Array(b),{level:0}];return fn})}
  out['projekt.json']=[new TextEncoder().encode(JSON.stringify(man)),{level:6}];return{zip:fflate.zipSync(out),man,name:p.name}}
 async function projExport(id){const k=await projPack(id);if(!k)return;await saveBlob(new Blob([k.zip],{type:'application/octet-stream'}),safeName(k.name)+'.mvrprojekt');
@@ -24,7 +24,7 @@ async function projUnpack(u8){const z=fflate.unzipSync(u8),mj=z['projekt.json'];
   for(const f of man.files){const b=z[f.file];if(!b)continue;status('Lege „'+f.name+'“ ins Projekt … ('+(n+1)+' von '+man.files.length+')',15+80*n/man.files.length);await sleep();await fAdd(id,String(f.name||'Datei.mvr'),b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));n++}
   for(const f of man.pdfs||[]){const b=z[f.file];if(b)await fAdd(id,String(f.name||'Plan.pdf'),b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'pdf')}
   for(const k in man.photos||{}){const A=(man.photos[k]||[]).map(fn=>z[fn]).filter(Boolean).map(b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));if(A.length)await phPut(k,A)}
-  Object.assign(NOTES,man.notes||{});try{localStorage.setItem('mvr-notes',JSON.stringify(NOTES));const V=vwAll();Object.assign(V,man.views||{});localStorage.setItem('mvr-views',JSON.stringify(V))}catch(e){}
+  Object.assign(NOTES,man.notes||{});Object.assign(PLUGS,man.plug||{});plugSave();try{localStorage.setItem('mvr-notes',JSON.stringify(NOTES));const V=vwAll();Object.assign(V,man.views||{});localStorage.setItem('mvr-views',JSON.stringify(V))}catch(e){}
   return{id,nm,n,man}}
 async function projImport(file){try{status('Lese Sicherung „'+file.name+'“ …',10);await sleep();const u8=new Uint8Array(await file.arrayBuffer());
  if(fflate.unzipSync(u8,{filter:x=>x.name==='sicherung.json'})['sicherung.json'])return allImport(file);const r=await projUnpack(u8);
@@ -34,7 +34,7 @@ $('#mstat').onclick=showStats;$('#mhelp').onclick=showHelp;$('#mabout').onclick=
 /* ===== Gesamtsicherung: alle eigenen Projekte (je als .mvrprojekt im Inneren) + Einstellungen (localStorage mvr-*) in einer
  Datei „MVR-Betrachter Sicherung JJJJ-MM-TT.mvrsicherung“. Einlesen legt Projekte an (gleichnamige wahlweise überspringen),
  übernimmt Einstellungen auf Wunsch, ergänzt Notizen/Ansichten (Gerät hat Vorrang) und lädt dann neu. Löscht nie etwas. */
-const ALL_SKIP=new Set(['mvr-bak','mvr-bakhint','mvr-updspaet','mvr-srvfb','mvr-recent','mvr-phn','mvr-lbpend']),ALL_MERGE=new Set(['mvr-notes','mvr-views']);
+const ALL_SKIP=new Set(['mvr-bak','mvr-bakhint','mvr-updspaet','mvr-srvfb','mvr-recent','mvr-phn','mvr-lbpend']),ALL_MERGE=new Set(['mvr-notes','mvr-views','mvr-plug']);
 async function allExport(){if(busy)return;busy=true;try{const r=await pList(),P=r.p.filter(p=>!p.srv).sort((a,b)=>a.created-b.created),out={},man={app:'MVR-Betrachter',kind:'alles',format:1,version:VER,saved:Date.now(),projekte:[],settings:{}};
  for(let i=0;i<P.length;i++){status('Sichere Projekt „'+P[i].name+'“ ('+(i+1)+' von '+P.length+') …',5+85*i/P.length);await sleep();const k=await projPack(P[i].id);if(!k)continue;const fn='projekte/'+i+'.mvrprojekt';out[fn]=[k.zip,{level:0}];man.projekte.push({file:fn,name:P[i].name,mvr:k.man.files.length})}
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^mvr-/.test(k)&&!ALL_SKIP.has(k))man.settings[k]=localStorage.getItem(k)}
