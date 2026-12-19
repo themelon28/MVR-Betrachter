@@ -62,7 +62,7 @@ function stkLbl(){if(!STL.length||!Cam)return;const cv=$('#c'),w=cv.clientWidth,
 function setStk(on){stkOn=!!on;$('#stkb').classList.toggle('act',stkOn);if(stkOn)stkBuild();else{stkClear();dirty=true}}
 $('#stkb').onclick=()=>{if(!fx.length||!world)return;if(!stkOn&&!trs().G.some(g=>g.pcs.length)){toast('In dieser MVR wurden keine Traversen erkannt.');return}setStk(!stkOn);if(stkOn){const n=(TV?[TV.g]:trAll()).reduce((q,g)=>q+trTruss(trPieces(g)).length,0);toast(n+' Traversenstück'+(n===1?'':'e')+' eingefärbt – abwechselnd orange und blau, Länge steht daran.')}};
 /* --- 3D je Traverse: die normale 3D-Ansicht wandert in das Traversen-Fenster, dort ist nur diese Traverse (und wahlweise ihre Lampen) zu sehen --- */
-function trvOpen(gi){const L=trAll();if(!L[gi]||!R)return;if(AR)try{areaEnd()}catch(e){}if(measOn)try{setMeas(false)}catch(e){}if(multi)setMulti(false);closePanel();
+function trvOpen(gi){const L=trAll();if(!L[gi]||!R)return;if(AR)try{areaEnd()}catch(e){}if(measOn)try{setMeas(false)}catch(e){}tzEnd();if(multi)setMulti(false);closePanel();
  if(!TV){const v=$('#view');TV={home:v.parentNode,next:v.nextSibling,cam:[Cam.position.clone(),Ctl.target.clone(),lastAll,curPre],hid:[]};$('#trdv').appendChild(v);document.body.classList.add('trdo');$('#trd').hidden=false}
  TV.i=gi;TV.g=L[gi];trvVis();trvInfo();lastAll=true;setCam('start')}
 function trvVis(){const g=TV.g,ids=new Set(TVL?g.lamps.map(f=>f.i):[]);pxDirty();TV.hid.forEach(o=>{o.visible=true});TV.hid=[];
@@ -89,7 +89,7 @@ addEventListener('keydown',e=>{if(e.key!=='Escape'||!TV)return;if(document.query
 /* Unplausible Strecken – nur ohne Lampen (mit Lampen ist es sicher eine Traverse): Rigging-Name, untypischer Querschnitt, Einzelstück > 6 m. Leer = plausibel */
 const TRNO=/kettenzug|hoist|motor|chain|bridle|anschlag|haken|hook|seil|rope|sling|sch[äa]kel|shackle/i,skCm=v=>v<.01?'<1':Math.round(v*100),skNm=g=>g.label.replace(/\s*\(ohne Lampen\)/i,'').replace(/\s*\d+\b/g,'').trim()||'Traverse';
 function trOdd(g){if(g._odd!==undefined)return g._odd;let r='';if(!g.lamps.length)for(const x of trTruss(trPieces(g))){const o=x.p.o,el=o.userData.el,n=el.getAttribute('name')||'';
-  if(TRNO.test(n)){r='Name „'+n+'“ – eher Rigging als Traverse';break}if(el.tagName==='Truss'||TRX.test(n))continue;const d=pDims(o);if(!d)continue;
+  if(trovOf(fileName)[trovId(el)]===1)continue;if(TRNO.test(n)){r='Name „'+n+'“ – eher Rigging als Traverse';break}if(el.tagName==='Truss'||TRX.test(n))continue;const d=pDims(o);if(!d)continue;
   if(d[1]<.15){r='Querschnitt nur '+skCm(d[1])+' × '+skCm(d[2])+' cm – eher Rohr oder Deko';break}if(d[1]>.8){r='Querschnitt '+skCm(d[1])+' × '+skCm(d[2])+' cm – sehr breit';break}
   if(d[2]<.6*d[1]){r='flacher Querschnitt '+skCm(d[1])+' × '+skCm(d[2])+' cm';break}if(x.len>6.05){r='Einzelstück '+lm(x.len)+' m – länger als übliche Traversenteile';break}}
  return g._odd=r}

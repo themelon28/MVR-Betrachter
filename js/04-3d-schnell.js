@@ -121,7 +121,7 @@ function pxKey(m){if(!m)return'0';let k=PXK.get(m);if(k)return k;
  k=m.type+'|'+(m.color?m.color.getHex():'')+'|'+(m.emissive?m.emissive.getHex():'')+'|'+m.roughness+'|'+m.metalness+'|'+m.side+'|'+(m.vertexColors?1:0)+'|'+(m.flatShading?1:0)+'|'+(m.wireframe?1:0)+'|'+(m.map?m.map.uuid:'')+'|'+m.opacity+'|'+m.transparent;
  PXK.set(m,k);if(!PXM.has(k))PXM.set(k,m);return k}
 function pxFree(p){const g0=p.userData.g0;if(g0)g0.dispose();if(p.geometry!==g0)p.geometry.dispose()}
-function pxReset(){PXO=new WeakMap();PXL=[];pxQ=0;if(PXR&&PXR.parent)PXR.parent.remove(PXR);PXC.inst.forEach(I=>I.dispose());PXC.mrg.forEach(L=>L.forEach(e=>e.parts.forEach(pxFree)));PXC={inst:new Map(),one:new Map(),mrg:new Map()};PXM=new Map();PXR=null;PXD=true;PXT=0}
+function pxReset(){PXO=new WeakMap();PXK=new WeakMap();PXL=[];pxQ=0;if(PXR&&PXR.parent)PXR.parent.remove(PXR);PXC.inst.forEach(I=>I.dispose());PXC.mrg.forEach(L=>L.forEach(e=>e.parts.forEach(pxFree)));PXC={inst:new Map(),one:new Map(),mrg:new Map()};PXM=new Map();PXR=null;PXD=true;PXT=0}
 const pxMergeable=o=>{if(!o.isMesh||o.isSkinnedMesh||o.isInstancedMesh||Array.isArray(o.material))return false;const g=o.geometry,m=o.material;
  return!!(g&&g.attributes.position&&g.attributes.normal&&!g.morphAttributes.position&&g.drawRange.start===0&&g.drawRange.count===Infinity&&!(m&&m.vertexColors))};
 function pxMerge(list,inv){let nv=0,ni=0;for(const o of list){const g=o.geometry,n=g.attributes.position.count;nv+=n;ni+=g.index?g.index.count:n}
