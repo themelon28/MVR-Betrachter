@@ -123,7 +123,7 @@ async function readGdtf(spec,mz,ml){
  const z=await unzipA(b,W),L=lmap(z),d=pick(z,L,'description.xml');if(!d)throw new Error(W+': description.xml fehlt.');
  const ft=parseXml(d,W).getElementsByTagName('FixtureType')[0];if(!ft)throw new Error(W+': Knoten FixtureType fehlt.');
  const modes={},models={},top={},tc={},src={};
- for(const m of ft.getElementsByTagName('DMXMode'))modes[m.getAttribute('Name')]={geo:m.getAttribute('Geometry'),ch:chCount(m)};
+ for(const m of ft.getElementsByTagName('DMXMode'))modes[m.getAttribute('Name')]={geo:m.getAttribute('Geometry'),ch:chCount(m),m};
  for(const m of ft.getElementsByTagName('Model'))models[m.getAttribute('Name')]=m;
  const gc=kid(ft,'Geometries');if(gc)for(const c of gc.children){const n=c.getAttribute('Name');if(n)top[n]=c}
  async function tpl(mn){

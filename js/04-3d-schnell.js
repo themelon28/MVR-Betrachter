@@ -11,7 +11,7 @@
  Export, Diagnose arbeiten weiter damit. Läuft schrittweise im Hintergrund (Zeitbudget je Schritt); danach wird die Darstellung
  einmal neu gebündelt. Detailstufe nach Bildschirmgröße (pxLod, bei jedem Bild): wäre die Abweichung eines Stücks auf dem Bildschirm
  größer als 1 Pixel (nah herangezoomt), wird dort das Original gezeichnet – aus der Nähe sieht man also immer volle Detailtreue,
- vereinfacht wird nur, was klein/weit weg ist. Abschaltbar im Menü „App & Info“ (localStorage mvr-simp='0'). Ohne Bibliothek (offline, Datei fehlt) bleibt alles wie vorher. */
+ vereinfacht wird nur, was klein/weit weg ist. Abschaltbar im Menü „App“ (localStorage mvr-simp='0'). Ohne Bibliothek (offline, Datei fehlt) bleibt alles wie vorher. */
 let SMC=new WeakMap(),SMCA=[];   // grobe Stufen für weit entfernte Stücke (siehe smcGet)
 let SMPON=localStorage.getItem('mvr-simp')!=='0',SMP=new WeakMap(),SMPQ=[],SMPA=[],SMPT=0,SMPL=null;const SMP_MIN=3000,SMP_SUM=50000,SMP_DEV=0.02;   // Obergrenze der Abweichung in Metern (aus der Nähe zeigt pxLod ohnehin das Original)
 function smpOk(o,g=o.geometry){const m=o.material;return!!(o.isMesh&&!o.isSkinnedMesh&&!o.isInstancedMesh&&!Array.isArray(m)&&g&&g.attributes.position&&!g.morphAttributes.position&&!(g.groups&&g.groups.length>1)&&!(m&&(m.map||m.vertexColors))&&g.drawRange.start===0&&g.drawRange.count===Infinity)}

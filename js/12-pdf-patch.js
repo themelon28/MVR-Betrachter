@@ -18,7 +18,7 @@ const xferTxt=x=>x.p+' Patch-Änderung'+(x.p===1?'':'en');
 $('#mstex').onclick=async()=>{const x=xferFile();if(!x.p){toast('Keine Patch-Änderungen – nichts zu senden.');return}await saveBlob(x.blob,x.name);toast(xferTxt(x)+' gespeichert: '+x.name)};
 /* Teilen: Android zeigt die Geräte in der Nähe (Quick Share, Bluetooth …) und andere Wege (Messenger, Mail) */
 $('#mshare').onclick=async()=>{const x=xferFile();if(!x.p){toast('Keine Patch-Änderungen – nichts zu senden.');return}
- try{if(window.AndroidBridge&&typeof AndroidBridge.shareNext==='function'){AndroidBridge.shareNext();await saveBlob(x.blob,x.name);toast(xferTxt(x)+' – Empfänger auswählen. Dort im Menü „Daten übertragen → Empfangen: Datei einlesen“.');return}
+ try{if(window.AndroidBridge&&typeof AndroidBridge.shareNext==='function'){AndroidBridge.shareNext();await saveBlob(x.blob,x.name);toast(xferTxt(x)+' – Empfänger auswählen. Dort im Menü „Datei → Empfangen: Datei einlesen“.');return}
   const fl=new File([x.blob],x.name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:x.name});return}}catch(e){if(e&&e.name==='AbortError')return}
  await saveBlob(x.blob,x.name);toast('Teilen wird hier nicht unterstützt – Datei gespeichert: '+x.name)};
 $('#mrscan').onclick=()=>camOpen('scan');$('#mstim').onclick=()=>{$('#fst').value='';$('#fst').click()};
