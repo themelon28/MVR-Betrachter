@@ -17,7 +17,7 @@ function trussMap(){wUpd();const pcs=[],v=new THREE.Vector3(),bb=new THREE.Box3(
  const par=pcs.map((_,i)=>i),find=i=>par[i]===i?i:(par[i]=find(par[i]));
  for(let i=0;i<pcs.length;i++)for(let j=i+1;j<pcs.length;j++){const a=pcs[i],b=pcs[j];if(Math.abs(a.d.dot(b.d))<.985)continue;const r=b.c.clone().sub(a.c),t=r.dot(a.d);if(r.addScaledVector(a.d,-t).length()<.35&&Math.abs(t)<=a.h+b.h+.5)par[find(i)]=find(j)}
  const G=[],gi=new Map();pcs.forEach((p,i)=>{const r=find(i);if(!gi.has(r)){gi.set(r,G.length);G.push({pcs:[],lamps:[]})}p.g=gi.get(r);G[p.g].pcs.push(p)});
- G.forEach(g=>{const p0=g.pcs[0];g.d=p0.d;g.vert=p0.vert;let lo=1e9,hi=-1e9;g.pcs.forEach(p=>{const t=p.c.clone().sub(p0.c).dot(g.d);lo=Math.min(lo,t-p.h);hi=Math.max(hi,t+p.h)});g.o=p0.c.clone().addScaledVector(g.d,lo);g.len=hi-lo;g.o0=g.o.clone();g.quer=!g.vert&&Math.abs(g.d.x)>=Math.abs(g.d.y);g.sig=[g.o.x,g.o.y,g.o.z,g.len].map(v=>Math.round(v*10)).join('_');g.mot=[];const nm=[...new Set(g.pcs.map(p=>p.name).filter(Boolean))];g.en=nm.length===1?nm[0]:''});
+ G.forEach(g=>{const p0=g.pcs[0];g.d=p0.d;g.vert=p0.vert;let lo=1e9,hi=-1e9;g.pcs.forEach(p=>{const t=p.c.clone().sub(p0.c).dot(g.d);lo=Math.min(lo,t-p.h);hi=Math.max(hi,t+p.h)});g.o=p0.c.clone().addScaledVector(g.d,lo);g.len=hi-lo;g.o0=g.o.clone();g.quer=!g.vert&&Math.abs(g.d.x)>=Math.abs(g.d.y);g.sig=[g.o.x,g.o.y,g.o.z,g.len].map(v=>Math.round(v*10)).join('_');g.mot=[];g.pipe=isPipe(g);const nm=[...new Set(g.pcs.map(p=>p.name).filter(Boolean))];g.en=nm.length===1?nm[0]:''});
  motMap(G);const TR=trefGet();G.forEach(g=>{refSet(g,g.vert?0:TR[g.sig]);g.o=g.o0.clone().addScaledVector(g.d,g.ref);g.a0=-g.ref;g.a1=g.len-g.ref});
  const PN={};try{for(const e of mvrDoc.querySelectorAll('AUXData > Position'))PN[(e.getAttribute('uuid')||'').toLowerCase()]=e.getAttribute('name')||''}catch(e){}
  const of=new Map();
@@ -27,20 +27,37 @@ function trussMap(){wUpd();const pcs=[],v=new THREE.Vector3(),bb=new THREE.Box3(
   for(const p of pcs){lb.makeEmpty();for(let k=0;k<8;k++)lb.expandByPoint(v.set(k&1?bb.max.x:bb.min.x,k&2?bb.max.y:bb.min.y,k&4?bb.max.z:bb.min.z).applyMatrix4(p.inv));if(!lb.intersectsBox(p.B))continue;const q=p.R.clampPoint(v.copy(hk).applyMatrix4(p.inv),new THREE.Vector3()).applyMatrix4(p.o.matrixWorld).distanceTo(hk)+(p.vert?.25:0);if(q<bd-.001){bd=q;best=p}}
   let pos='';try{pos=f.el?PN[(txt(f.el,'Position')||'').toLowerCase()]||'':''}catch(e){}
   if(best){const g=G[best.g];let lo=1e9,hi=-1e9;for(let k=0;k<8;k++){const t=v.set(k&1?bb.max.x:bb.min.x,k&2?bb.max.y:bb.min.y,k&4?bb.max.z:bb.min.z).sub(g.o0).dot(g.d);lo=Math.min(lo,t);hi=Math.max(hi,t)}
-   const sr=Math.max(0,Math.min(g.len,c.clone().sub(g.o0).dot(g.d))),nv=c.clone().sub(g.o0).addScaledVector(g.d,-sr);let side='';if(!g.vert){if(g.quer)side=nv.y>.05?'US':nv.y<-.05?'DS':'';else side=nv.x<-.05?'L':nv.x>.05?'R':''}
+   /* Abstand = Aufhängepunkt (Klemme), wie „Lfm. an Truss“ in Vectorworks. Bis 3.24 war es die Mitte des Gehäuses: beim Fresnel 1–3 cm, bei gekippten Movingheads bis 34 cm daneben. */
+   const cl=x=>Math.max(0,Math.min(g.len,x.clone().sub(g.o0).dot(g.d))),sr=cl(hk),nv=c.clone().sub(g.o0).addScaledVector(g.d,-cl(c));let side='';if(!g.vert){if(g.quer)side=nv.y>.05?'US':nv.y<-.05?'DS':'';else side=nv.x<-.05?'L':nv.x>.05?'R':''}
    of.set(f.i,{g:best.g,s:sr-g.ref,hw:(hi-lo)/2,pos,side});g.lamps.push(f)}else of.set(f.i,{g:-1,s:0,hw:0,pos})});
- G.forEach(g=>{const pc={};g.lamps.forEach(f=>{const p=of.get(f.i).pos;if(p)pc[p]=(pc[p]||0)+1});const top=Object.entries(pc).sort((a,b)=>b[1]-a[1])[0];g.pn=!!(top&&top[1]>=g.lamps.length/2);g.name=g.pn?top[0]:(g.en&&!/^(geometrie|geometry|truss|traverse)$/i.test(g.en)?g.en:'');g.lamps.sort((a,b)=>{const d=of.get(a.i).s-of.get(b.i).s;return Math.abs(d)>.0005?d:nat(fidT(a)||a.name,fidT(b)||b.name)})});
+ G.forEach(g=>{const pc={};g.lamps.forEach(f=>{const p=of.get(f.i).pos;if(p)pc[p]=(pc[p]||0)+1});const top=Object.entries(pc).sort((a,b)=>b[1]-a[1])[0];g.pn=!!(top&&top[1]>=g.lamps.length/2);g.name=g.pn?top[0]:(g.en&&!/^(geometrie|geometry|truss|traverse)$/i.test(g.en)?g.en:'');if(g.pipe&&!g.pn&&(!g.name||PIPN.test(g.name)))g.name='Pipe';g.lamps.sort((a,b)=>{const d=of.get(a.i).s-of.get(b.i).s;return Math.abs(d)>.0005?d:nat(fidT(a)||a.name,fidT(b)||b.name)})});
  const ord=G.map((g,k)=>k).filter(k=>G[k].lamps.length).sort((a,b)=>(G[a].vert-G[b].vert)||nat(G[a].name||'~',G[b].name||'~')||G[b].o.y-G[a].o.y||G[a].o.x-G[b].o.x),cnt={},idx={};
- const en={};G.forEach(g=>{if(g.name&&!g.pn)en[g.name]=(en[g.name]||0)+1});ord.forEach(k=>{const g=G[k];if(!g.name||(!g.pn&&en[g.name]>1))g.name=g.vert?'Turm':'Traverse';cnt[g.name]=(cnt[g.name]||0)+1});ord.forEach((k,n)=>{const g=G[k];g.rank=n;if(cnt[g.name]>1){idx[g.name]=(idx[g.name]||0)+1;g.label=g.name+' '+idx[g.name]}else g.label=g.name});
+ const en={};G.forEach(g=>{if(g.name&&!g.pn)en[g.name]=(en[g.name]||0)+1});ord.forEach(k=>{const g=G[k];if(!g.name||(!g.pn&&g.name!=='Pipe'&&en[g.name]>1))g.name=g.vert?'Turm':'Traverse';cnt[g.name]=(cnt[g.name]||0)+1});ord.forEach((k,n)=>{const g=G[k];g.rank=n;if(cnt[g.name]>1){idx[g.name]=(idx[g.name]||0)+1;g.label=g.name+' '+idx[g.name]}else g.label=g.name});
  G.forEach(g=>{g.lamps.forEach((f,k)=>{const r=of.get(f.i);r.nr=k+1;r.of=g.lamps.length})});
+ pipeCar(G,ord);
  if(typeof trFrameLabels==='function')trFrameLabels(G,ord);   // nur Bezeichnung (15-traversen-start.js)
  return{G,of,ord,truss:pcs.filter(p=>!p.vert).length}}
+/* Pipe = einzelnes Rohr (höchstens 7 cm dick, oder als Pipe/Rohr benannt und höchstens 12 cm). Lampen daran werden ab der Pipe gemessen: „Pipe 0,82 m“. */
+const PIPN=/\b(lighting )?pipe\b|rohr/i;
+function isPipe(g){const k=new THREE.Vector3();return g.pcs.every(p=>{const s=p.R.getSize(new THREE.Vector3()).multiply(k.setFromMatrixScale(p.o.matrixWorld)).toArray().sort((a,b)=>a-b);return s[1]<=.07||s[1]<=.12&&PIPN.test(p.name)})}
+/* An welcher Traverse hängt die Pipe? g.car = {g, r: Meter ab deren Anfang}; Name „Pipe an T3“, bei mehreren „Pipe 1 an T3“ in Zählrichtung */
+function pipeCar(G,ord){const by=new Map();G.forEach(g=>{g.car=null;if(!g.pipe||!g.lamps.length)return;let bd=.45;for(const h of G){if(h.pipe||h.vert||!h.lamps.length)continue;
+  /* kürzester Abstand der beiden Mittellinien */const w=g.o0.clone().sub(h.o0),b=g.d.dot(h.d),d=g.d.dot(w),e=h.d.dot(w),n=1-b*b,cl=(v,m)=>Math.max(0,Math.min(m,v));let s=cl(n<1e-6?0:(b*e-d)/n,g.len),t=cl(e+b*s,h.len);s=cl(b*t-d,g.len);t=cl(e+b*s,h.len);
+  const q=g.o0.clone().addScaledVector(g.d,s).distanceTo(h.o0.clone().addScaledVector(h.d,t));if(q<bd){bd=q;g.car={g:h,r:t,s}}}
+  if(g.car&&g.name==='Pipe')by.set(g.car.g,(by.get(g.car.g)||[]).concat(g))});
+ by.forEach((L,h)=>L.sort((a,b)=>a.car.r-b.car.r).forEach((g,k)=>{g.label='Pipe '+(L.length>1?k+1+' ':'')+'an '+h.label}));
+ /* übrige Pipes neu zählen */const R=ord.map(k=>G[k]).filter(g=>g.name==='Pipe'&&!g.car);R.forEach((g,k)=>{g.label='Pipe'+(R.length>1?' '+(k+1):'')})}
+/* Überhang der Pipe: wie weit sie auf beiden Seiten über die Außenkante der Traverse hinausragt [Anfang, Ende] in m; null, wenn sie längs zur Traverse liegt */
+function pipeOv(g){const c=g.car,h=c&&c.g;if(!c)return null;const P=h.o0.clone().addScaledVector(h.d,c.r);let p=h.pcs[0],bd=1e9;h.pcs.forEach(q=>{const t=Math.abs(P.clone().sub(q.c).dot(h.d))-q.h;if(t<bd){bd=t;p=q}});
+ const s=p.R.getSize(new THREE.Vector3()).toArray(),L=s.indexOf(Math.max(...s));let half=0,mx=.5;for(let k=0;k<3;k++){if(k===L)continue;const a=new THREE.Vector3().setFromMatrixColumn(p.o.matrixWorld,k),sc=a.length(),q=Math.abs(a.dot(g.d))/(sc||1);if(q>mx){mx=q;half=s[k]*sc/2/q}}
+ return half?[Math.max(0,c.s-half),Math.max(0,g.len-c.s-half)]:null}
+const carTxt=g=>g&&g.car?'an '+g.car.g.label+' bei '+m2(g.car.r-g.car.g.ref)+' m':'';
 /* Motoren (Kettenzüge) den waagerechten Traversen zuordnen: g.mot = [{id, s: Meter ab Anfang, name, p}] in Zählrichtung. Der Haken muss über/an der
    Traverse liegen (40 cm seitlich, 1,5 m in der Höhe); passen mehrere, gilt die seitlich nächste. */
 const MOTX=/kettenzug|elektrozug|hoist|\bmotor(en|s)?\b|\bwinch|hängepunkt/i,isMot=el=>el.tagName==='Support'||el.tagName==='SceneObject'&&MOTX.test(el.getAttribute('name')||'');
 function motMap(G){const H=G.filter(g=>!g.vert),b=new THREE.Box3();if(H.length)world.traverse(o=>{const el=o.userData.el;if(!el||o.userData.fid!==undefined||!isMot(el))return;const p=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
   /* Nullpunkt weit neben dem Modell: Mitte des Modells nehmen */b.setFromObject(o);if(!b.isEmpty()&&(p.x<b.min.x-.5||p.x>b.max.x+.5||p.y<b.min.y-.5||p.y>b.max.y+.5)){b.getCenter(p);p.z=b.min.z}
-  let best=null,bd=1e9,bs=0;for(const g of H){const r=p.clone().sub(g.o0),t=r.dot(g.d);if(t<-.3||t>g.len+.3)continue;r.addScaledVector(g.d,-t);const q=Math.hypot(r.x,r.y);if(q>.4||Math.abs(r.z)>1.5)continue;const w=q+Math.abs(r.z)*.2;if(w<bd-1e-6){bd=w;best=g;bs=t}}
+  let best=null,bd=1e9,bs=0;for(const g of H){const r=p.clone().sub(g.o0),t=r.dot(g.d);if(t<-.3||t>g.len+.3)continue;r.addScaledVector(g.d,-t);const q=Math.hypot(r.x,r.y);if(q>.4||Math.abs(r.z)>1.5)continue;const w=q+Math.abs(r.z)*.2+(g.pipe?.5:0);if(w<bd-1e-6){bd=w;best=g;bs=t}}
   if(best)best.mot.push({id:(el.getAttribute('uuid')||'').toLowerCase()||[p.x,p.y,p.z].map(v=>v.toFixed(2)).join('_'),s:Math.max(0,Math.min(best.len,bs)),name:el.getAttribute('name')||'',p})});
  G.forEach(g=>{g.mot.sort((a,c)=>a.s-c.s);g.mot.forEach((m,k)=>{m.lab=!m.name||MOTX.test(m.name)?(k+1)+'. Motor':/^M?\d+$/i.test(m.name)?'Motor '+m.name:m.name})})}
 /* Bezug einer Traverse: Zahl = Meter ab Anfang, {m:Motor, s:Meter} = Motor. Ist der Motor nicht geladen, bleibt der gemerkte Punkt stehen (g.rmiss). */
@@ -48,7 +65,7 @@ function refSet(g,v){g.rm=null;g.rmiss=false;let r=0;if(v&&typeof v==='object'){
 const refNm=g=>g.rm?g.rm.lab:g.rmiss?'Motor':g.ref?m2(g.ref)+' m ab Anfang':'';
 /* Bezugspunkte je Traverse, je Datei gemerkt */
 function trefAll(){try{return JSON.parse(localStorage.getItem('mvr-tref')||'{}')||{}}catch(e){return{}}}function trefGet(){return trefAll()[fileName||'']||{}}function trefSet(sig,v){const A=trefAll(),k=fileName||'';A[k]=A[k]||{};if(v)A[k][sig]=v;else delete A[k][sig];try{localStorage.setItem('mvr-tref',JSON.stringify(A))}catch(e){}}
-const tpTxt=t=>t?m2(t.s)+' m'+(t.side?' • '+t.side:''):'';
+const tpTxt=t=>t?(t.g&&t.g.pipe?'Pipe ':'')+m2(t.s)+' m'+(t.side?' • '+t.side:''):'';
 const trs=()=>TRS||(TRS=trussMap()),trOf=f=>{const r=trs().of.get(f.i);return r&&r.g>=0?Object.assign({},r,{g:TRS.G[r.g]}):null},m2=v=>v.toFixed(2).replace('.',',');
 /* geflogen = hängt an einer waagerecht liegenden Traverse. Lampen an Türmen, auf Stativen oder am Boden gelten als Steher. Ohne erkannte Traversen entscheidet die Höhe. */
 function flyMap(){TRS=trussMap();const M=new Map(),h=parseFloat(String($('#plh0').value).replace(',','.'))||0;fx.forEach(f=>{const r=TRS.of.get(f.i);M.set(f.i,TRS.truss?(r.g>=0&&!TRS.G[r.g].vert):lampZ(f)>=h)});M.truss=TRS.truss;return M}
@@ -79,7 +96,7 @@ class CvDoc{constructor(w,h){this.pages=[];this.addPage([w,h])}
 function mkDoc(o,pw,ph){return o.preview?new CvDoc(pw,ph):new window.jspdf.jsPDF({orientation:pw>=ph?'landscape':'portrait',unit:'mm',format:[pw,ph],compress:true})}
 /* Vorschau-Fenster für Pläne und Etiketten */
 let PV=null;
-function showPreview(doc,title,save,live){const old=PV;PV={doc,i:old&&live?Math.min(old.i,doc.pages.length-1):0,save,z:old&&live?old.z:1,live};$('#pvt').textContent=title;$('#pvk').hidden=!live;$('#pvptl').hidden=live!=='stk';$('#pvfsl').hidden=live==='stk';if(live==='stk'){$('#pvml').hidden=true;$('#pvpt').value=$('#stfz').value;$('#pve').textContent=''}else if(live){$('#pvml').hidden=live==='truss';$('#pvms').value=$('#plms').value;$('#pvfs').value=$('#plfs').value;slFill($('#pvfs'));$('#pvfv').textContent=Math.round($('#plfs').value*100)+' %';$('#pve').textContent=''}$('#pvd').hidden=false;pvDraw()}
+function showPreview(doc,title,save,live){const old=$('#pvd').hidden?null:PV,kp=old&&(live||doc.hit);PV={doc,i:kp?Math.min(old.i,doc.pages.length-1):0,save,z:kp?old.z:1,live};$('#pvtp').hidden=!doc.hit;$('#pvt').textContent=title;$('#pvk').hidden=!live;$('#pvptl').hidden=live!=='stk';$('#pvfsl').hidden=live==='stk';if(live==='stk'){$('#pvml').hidden=true;$('#pvpt').value=$('#stfz').value;$('#pve').textContent=''}else if(live){$('#pvml').hidden=live==='truss';$('#pvms').value=$('#plms').value;$('#pvfs').value=$('#plfs').value;slFill($('#pvfs'));$('#pvfv').textContent=Math.round($('#plfs').value*100)+' %';$('#pve').textContent=''}$('#pvd').hidden=false;pvDraw()}
 let pvT=0;const pvPt=()=>{clearTimeout(pvT);pvT=setTimeout(()=>{if(PV&&PV.live==='stk'){$('#stfz').value=$('#pvpt').value;runStickers(true)}},450)};$('#pvpt').addEventListener('input',pvPt);$('#pvpa').onclick=()=>{$('#pvpt').value='';pvPt()};
 const pvLive=()=>{$('#plms').value=$('#pvms').value;$('#plfs').value=$('#pvfs').value;slFill($('#plfs'));$('#pvfv').textContent=$('#plfv').textContent=Math.round($('#pvfs').value*100)+' %';clearTimeout(pvT);pvT=setTimeout(()=>{if(PV&&PV.live)runPlan(true)},220)};$('#pvms').addEventListener('change',pvLive);$('#pvfs').addEventListener('input',pvLive);
 function pvDraw(){const n=PV.doc.pages.length,p=PV.doc.pages[PV.i],b=$('#pvb');b.innerHTML='';p.c.style.maxWidth='none';b.appendChild(p.c);$('#pvn').textContent=(n>1?'Seite '+(PV.i+1)+' / '+n+' · ':'')+Math.round(p.w)+' × '+Math.round(p.h)+' mm';$('#pvp').hidden=$('#pvq').hidden=n<2;pvZoom(PV.z||1)}

@@ -464,3 +464,6 @@ body.light #skqh b,body.light .trw{color:#8a5d00}
 @media (min-width:700px) and (min-height:500px){body[data-max=view] #cams{justify-content:center}}
 /* Systeme A, B, C … (3.24) */
 #sysb{display:flex;align-items:center;gap:6px;padding:6px 8px;overflow-x:auto;background:var(--p);border-bottom:1px solid var(--l);flex:0 0 auto;scrollbar-width:none;position:relative}#sysb[hidden]{display:none}#sysb::-webkit-scrollbar{display:none}#sysb span{color:var(--m);font-size:13px;flex:0 0 auto}#sysb button{flex:0 0 auto;min-width:46px;min-height:38px;padding:0 12px;border:1px solid var(--l);border-radius:10px;background:var(--bg);color:var(--t);font-size:16px;font-weight:700;cursor:pointer}#sysb button small{font-weight:400;font-size:12px;color:var(--m)}#sysb button.on{background:var(--ab);color:#111;border-color:var(--a)}#sysb button.on small{color:#111}
+
+/* Etiketten-Vorschau: einzelnes Etikett antippen und Texte ändern */
+#pvtp{display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--p);border-bottom:1px solid var(--l);font-size:14px;color:var(--m)}#pvtp[hidden],#pvtr[hidden]{display:none}#pvtp span{flex:1}
