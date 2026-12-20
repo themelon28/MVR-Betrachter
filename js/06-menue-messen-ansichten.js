@@ -21,7 +21,7 @@ function showDiag(){const by={};fx.forEach(f=>{const k=f.spec||'(ohne GDTF)';(by
  for(const k in by){const L=by[k],f=L[0];let sz='–';try{f.g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(f.g);if(!b.isEmpty()){const q=b.getSize(new THREE.Vector3());sz=[q.x,q.y,q.z].map(v=>v.toFixed(2)).join('×')+' m'}}catch(e){}
   t+='\n■ '+k+' · '+L.length+' Lampen, davon '+L.filter(x=>x.real).length+' mit Modell · Modus „'+(f.mode||'–')+'“ · Größe im Bild '+sz+'\n'+(DIAG[k]||['(keine Modell-Einträge)']).map(x=>'   '+x).join('\n')+'\n'+[...new Set(L.flatMap(x=>x.notes))].map(x=>'   ! '+x+'\n').join('')}
  $('#dgt').textContent=t;$('#dgd').hidden=false}
-$('#mver').textContent='Version '+VER;
+$('#mver').textContent=$('#sver').textContent='Version '+VER;$('#hver').textContent=VER;$('#hver').title='Version '+VER;
 menu.addEventListener('click',e=>{const g=e.target.closest('.mg');if(!g)return;const op=!g.classList.contains('open');menu.querySelectorAll('.mg').forEach(x=>{x.classList.remove('open');x.nextElementSibling.classList.remove('open')});if(op){const c=g.nextElementSibling;c.style.setProperty('--mh',c.scrollHeight+60+'px');g.classList.add('open');c.classList.add('open');setTimeout(()=>{if(c.classList.contains('open'))g.scrollIntoView({block:'nearest',behavior:'smooth'})},310)}});
 /* ===== Statistik ===== */
 function showStats(){if(!fx.length)return;const T=new Map(),M=dmxModel(),lay=new Set(),modes=new Set();let chSum=0,noAd=0,noCh=0;

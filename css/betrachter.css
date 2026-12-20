@@ -459,3 +459,6 @@ body.light #skqh b,body.light .trw{color:#8a5d00}
 #rfp text{font-family:inherit;text-anchor:middle;fill:var(--t);pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px}#rfp .mt{font-size:11px}#rfp .tt{font-size:12px;font-weight:700}#rfp .zt{font-size:13px;font-weight:800;fill:#111;stroke:none}
 .rfg.rfh{animation:rfh 1.2s ease}@keyframes rfh{from{background:#ffb00055}to{background:transparent}}
 .rfw{position:absolute;display:flex;flex-direction:column;background:var(--p);border:1px solid var(--a);border-radius:10px;overflow:hidden;box-shadow:0 6px 20px #000a}.rfw[hidden]{display:none}.rfw button{min-height:40px;padding:0 14px;border:0;border-bottom:1px solid var(--l);background:none;color:var(--t);font-size:14px;text-align:left;cursor:pointer}.rfw button:last-child{border:0}
+/* 3.23: Version sichtbar, Kamera-Knöpfe im Vollbild am PC in der Mitte */
+#hver{font-size:12px;font-weight:400;color:var(--m)}#sver{font-size:13px;color:var(--m);margin-top:-12px}
+@media (min-width:700px) and (min-height:500px){body[data-max=view] #cams{justify-content:center}}
