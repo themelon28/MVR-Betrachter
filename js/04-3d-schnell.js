@@ -181,7 +181,7 @@ function fit(all,pre){lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
  meshes=(root,fn)=>{(function rec(o){if(!o.visible)return;if(o.isMesh&&o.geometry){const b=mBox(o);if(b)fn(o,b)}const c=o.children;for(let i=0;i<c.length;i++)rec(c[i])})(root)};
  if(all||!fx.length)meshes(world,(o,B)=>add(B));
  else{ // nur die Geräte; dazu Szenenteile (z. B. Traversen), die innerhalb des Geräte-Bereichs liegen – Böden/Hallen werden ignoriert
-  fx.forEach(f=>meshes(f.g,(o,B)=>{seen.add(o);add(B)}));
+  fx.forEach(f=>sysOn(f)&&meshes(f.g,(o,B)=>{seen.add(o);add(B)}));
   const fb=new THREE.Box3();for(let i=0;i<BX.length;i+=6){fb.expandByPoint(t.set(BX[i],BX[i+1],BX[i+2]));fb.expandByPoint(t.set(BX[i+3],BX[i+4],BX[i+5]))}const E=fb.clone().expandByVector(fb.getSize(new THREE.Vector3()).multiplyScalar(.25)).expandByScalar(.5);
   meshes(world,(o,B)=>{if(!seen.has(o)&&E.containsBox(B))add(B)})}
  if(!BX.length){const w=worldBox();if(w.isEmpty())return;add(w)}

@@ -18,7 +18,7 @@ const nkey=f=>(f.uuid||'').toLowerCase(),note=f=>NOTES[nkey(f)]||'';
 
 /* Plugbox je Lampe (Import „Patch by FX“, 14b-plugbox.js): {b: Plugbox, s: Steckplatz}, angezeigt als „b.s“. Schlüssel = UUID, ohne UUID Dateiname + FID */
 let PLUGS={};try{PLUGS=JSON.parse(localStorage.getItem('mvr-plug')||'{}')||{}}catch(e){}
-const plugKey=f=>nkey(f)||(fileName||'')+'|'+(f.fid||f.name),plugTxt=p=>p?[p.b,p.s].filter(Boolean).join('.'):'',plug=f=>plugTxt(PLUGS[plugKey(f)]),plugBox=f=>(PLUGS[plugKey(f)]||{}).b||'',plugAny=()=>fx.some(f=>PLUGS[plugKey(f)]);
+const plugKey=f=>nkey(f)||(fileName||'')+'|'+(f.fid||f.name),plugTxt=p=>p?[p.b,p.s].filter(Boolean).join('.'):'',plug=f=>plugTxt(PLUGS[plugKey(f)]),plugBox=f=>(PLUGS[plugKey(f)]||{}).b||'',plugAny=()=>fx.some(f=>plug(f));
 function plugSave(){try{localStorage.setItem('mvr-plug',JSON.stringify(PLUGS));return true}catch(e){return false}}
 /* neue Angabe „plug“ in gespeicherte Feldlisten von vor 3.17 einsetzen: eingeschaltet, hinter after. Wer sie später ausschaltet, behält das. */
 function plugMig(q,after){if(q&&Array.isArray(q.ord)&&Array.isArray(q.on)&&!q.ord.includes('plug')){const k=q.ord.indexOf(after);q.ord.splice(k<0?q.ord.length:k+1,0,'plug');q.on.push('plug')}return q}

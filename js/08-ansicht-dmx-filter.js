@@ -21,7 +21,7 @@ function placeMbar(){const b=$('#mbar'),v=wide()&&!document.body.classList.conta
  document.body.style.setProperty('--mbh',on&&!v?(b.offsetHeight+16)+'px':'8px')}
 new MutationObserver(updHint).observe($('#view'),{attributes:true,attributeFilter:['hidden'],subtree:true});
 function setNav(on){navOn=on;$('#nav').hidden=true;document.body.classList.toggle('navon',on);updNav();placePanel();if(sel!=null&&fx[sel]&&(on||!$('#det3').hidden))panel(sel);upPnav()}
-function updNav(){const f=sel!=null&&fx[sel];$('#navl').innerHTML=f?'<b style="color:'+esc(f.col)+'">FID '+esc(f.fid||'–')+'</b> · '+esc(f.name):'Noch keine Lampe gewählt – ein Pfeil wählt die erste.'}
+function updNav(){const f=sel!=null&&fx[sel];$('#navl').innerHTML=f?'<b style="color:'+esc(f.col)+'">FID '+esc(fidT(f)||'–')+'</b> · '+esc(f.name):'Noch keine Lampe gewählt – ein Pfeil wählt die erste.'}
 function navTo(i){select(i,'nav');const tr=document.querySelector('#tb tr[data-i="'+i+'"]');if(tr)tr.scrollIntoView({block:'nearest'});if(!$('#det3').hidden||navOn)panel(i);updNav()}
 /* ===== Steppen ◀ ▶ (neu ab 3.17) =====
  Alle Lampen liegen in festen „Strecken“: zuerst je Traverse in Hängereihenfolge (wie im Hängeplan), danach die Lampen ohne Traverse als Reihen/Bögen/Kreise
@@ -59,7 +59,7 @@ function navStep(k){if(!fx.length)return;if(sel==null||!fx[sel]||!shown(fx[sel])
  NAVD=k==='next'||k==='prev'?{at:r.j,flip:r.flip,from:r.from}:null;panel.dir=k==='next'||k==='dn'?1:-1;navTo(r.j)}
 /* Pfeile im Lampen-Pop-up: jeder Knopf zeigt schon, wohin er springt (FID · Universum.Adresse) */
 /* Eine Reihe ◀ ▶ entlang der Traverse; die Patch-Reihenfolge ▲ ▼ nur, wenn sie andere Lampen ansteuert (sonst doppelt) */
-function navHtml(i){const lb=j=>{const f=fx[j];return'<b style="color:'+esc(f.col)+'">'+esc(f.fid||'–')+'</b><em>'+(f.u?f.u+'.'+f.a:'–')+'</em>'},bt=(k,ar,pre,r)=>'<button type="button" data-pn="'+k+'"'+(r?'':' disabled')+'><span class="pna">'+(pre?ar:'')+'</span><span class="pnt">'+(r?(r.to?'<small>'+esc(r.to)+'</small>':'')+lb(r.j):'<em>Ende</em>')+'</span><span class="pna">'+(pre?'':ar)+'</span></button>';
+function navHtml(i){const lb=j=>{const f=fx[j];return'<b style="color:'+esc(f.col)+'">'+esc(fidT(f)||'–')+'</b><em>'+(f.u?f.u+'.'+f.a:'–')+'</em>'},bt=(k,ar,pre,r)=>'<button type="button" data-pn="'+k+'"'+(r?'':' disabled')+'><span class="pna">'+(pre?ar:'')+'</span><span class="pnt">'+(r?(r.to?'<small>'+esc(r.to)+'</small>':'')+lb(r.j):'<em>Ende</em>')+'</span><span class="pna">'+(pre?'':ar)+'</span></button>';
  const rp=navCalc('prev',i),rn=navCalc('next',i),ru=navCalc('up',i),rd=navCalc('dn',i),J=r=>r?r.j:-1,tch=matchMedia('(pointer:coarse)').matches;
  let h='<div class="pnc">'+(trOf(fx[i])?'Entlang der Traverse':'Benachbarte Lampen')+(tch?' <em>· auch wischen</em>':'')+'</div><div class="pnv">'+bt('prev','◀',1,rp)+bt('next','▶',0,rn)+'</div>';
  if(J(rp)!==J(ru)||J(rn)!==J(rd))h+='<div class="pnc">Patch-Reihenfolge</div><div class="pnv pn2">'+bt('up','▲',1,ru)+bt('dn','▼',0,rd)+'</div>';return'<div class="pnw">'+h+'</div>'}
@@ -78,7 +78,7 @@ function toggleM(i){msel.has(i)?msel.delete(i):msel.add(i);updMbar();const tr=do
 $('#mall').onclick=()=>{curList.forEach(f=>msel.add(f.i));updMbar();renderTable()};$('#mnone').onclick=()=>{msel.clear();updMbar();renderTable()};$('#medit2').onclick=()=>openEdit([...msel]);$('#mend').onclick=()=>setMulti(false);
 function openEdit(ids){ids=ids.filter(i=>fx[i]);if(!ids.length){status('Bitte zuerst eine oder mehrere Lampen auswählen.',null,true);return}
  edT=ids;const L=ids.map(i=>fx[i]),one=L.length===1,f0=L[0];
- $('#edt').textContent=one?'Lampe bearbeiten':L.length+' Lampen bearbeiten';$('#edn').textContent=one?'FID '+(f0.fid||'–')+' · '+f0.name:'Leere Felder bleiben unverändert.';
+ $('#edt').textContent=one?'Lampe bearbeiten':L.length+' Lampen bearbeiten';$('#edn').textContent=one?'FID '+(fidT(f0)||'–')+' · '+f0.name:'Leere Felder bleiben unverändert.';
  $('#edil').hidden=$('#ednl').hidden=!one;$('#edi').value=one?f0.fid||'':'';$('#ednm').value=one?(f0.name==='(ohne Name)'?'':f0.name):'';$('#edu').value=one&&f0.u||'';$('#eda').value=one&&f0.a||'';$('#edl').value=one?f0.layer||'':'';$('#edu').placeholder=$('#eda').placeholder=$('#edl').placeholder=one?'':'unverändert';
  const modes=[...new Set(L.flatMap(f=>f.modes?Object.keys(f.modes):[]))];
  $('#edm').innerHTML='<option value="">'+(one?'(unverändert: '+esc(f0.mode||'–')+')':'unverändert')+'</option>'+modes.map(m=>'<option>'+esc(m)+'</option>').join('');
@@ -86,8 +86,8 @@ function openEdit(ids){ids=ids.filter(i=>fx[i]);if(!ids.length){status('Bitte zu
  $('#edh').textContent=one?'':'Mit Adresse: Lampen werden fortlaufend ab dieser Adresse gepatcht (Reihenfolge wie in der Tabelle, Kanalzahl als Abstand, bei Überlauf nächstes Universum).';$('#edd').hidden=false}
 const sig=f=>[f.u,f.a,f.mode,f.layer,f.fid,f.name].join('|');
 /* erste freie Lücke im Universum u, in die need Kanäle passen (ex = Lampen, die gerade umgepatcht werden) */
-function freeAddr(u,need,ex){const occ=new Uint8Array(513);fx.forEach(f=>{if(ex.has(f.i)||f.u!==u||!f.a)return;for(let s=f.a;s<=Math.min(512,f.a+(f.ch||1)-1);s++)occ[s]=1});RES.forEach(r=>{if(r.u===u)for(let s=r.a;s<=Math.min(512,r.a+(r.ch||1)-1);s++)occ[s]=1});let run=0;for(let s=1;s<=512;s++){run=occ[s]?0:run+1;if(run>=need)return s-need+1}return 0}
-$('#edf').onclick=()=>{const L=edT.map(i=>fx[i]).filter(Boolean);if(!L.length)return;const M=$('#edm').value,u=+$('#edu').value||L[0].u||1,need=L.reduce((n,f)=>n+((M&&f.modes&&f.modes[M]?f.modes[M].ch:f.ch)||1),0),a=u>=1&&u%1===0?freeAddr(u,need,new Set(edT)):0;
+function freeAddr(u,need,ex,sys=''){const occ=new Uint8Array(513);fx.forEach(f=>{if(ex.has(f.i)||f.u!==u||!f.a||(f.sys||'')!==sys)return;for(let s=f.a;s<=Math.min(512,f.a+(f.ch||1)-1);s++)occ[s]=1});RES.forEach(r=>{if(r.u===u&&(r.sys||'')===sys)for(let s=r.a;s<=Math.min(512,r.a+(r.ch||1)-1);s++)occ[s]=1});let run=0;for(let s=1;s<=512;s++){run=occ[s]?0:run+1;if(run>=need)return s-need+1}return 0}
+$('#edf').onclick=()=>{const L=edT.map(i=>fx[i]).filter(Boolean);if(!L.length)return;const M=$('#edm').value,u=+$('#edu').value||L[0].u||1,need=L.reduce((n,f)=>n+((M&&f.modes&&f.modes[M]?f.modes[M].ch:f.ch)||1),0),a=u>=1&&u%1===0?freeAddr(u,need,new Set(edT),L[0].sys||''):0;
  if(a){$('#edu').value=u;$('#eda').value=a;$('#edh').textContent='Universum '+u+': ab Adresse '+a+' sind '+need+' Kanäle am Stück frei.'}else $('#edh').textContent='In Universum '+u+' gibt es keinen freien Block mit '+need+' Kanälen.'};
 function undoEdit(){const S=undoS.pop();if(!S){toast('Nichts rückgängig zu machen.');return}
  S.forEach(x=>{const f=x.f;if('fid' in x){f.fid=x.fid;f.name=x.name}f.u=x.u;f.a=x.a;f.abs=x.abs;f.mode=x.mode;f.ch=x.ch;f.layer=x.layer;const sync=f.wr==null||f.wr===sig(f);f.edited=x.edited||!sync;f.saved=f.edited&&x.saved&&sync;if(!f.edited&&f.wr==null)f.orig=x.orig});
@@ -99,12 +99,12 @@ function applyEdit(){const U=$('#edu').value.trim(),A=$('#eda').value.trim(),M=$
  L.forEach(f=>{f.orig=f.orig||{u:f.u,a:f.a,mode:f.mode,layer:f.layer,fid:f.fid,name:f.name};let ch=false;
   if(M){if(f.modes&&M in f.modes){f.mode=M;f.ch=f.modes[M].ch;ch=true}else skip++}
   if(LY&&LY!==f.layer){f.layer=LY;ch=true}
-  if(L.length===1){const FI=$('#edi').value.trim(),NM=$('#ednm').value.trim();if(FI!==String(f.fid||'')){f.fid=FI;ch=true;if(FI&&fx.some(o=>o!==f&&String(o.fid||'')===FI))dupF=FI}if(NM&&NM!==f.name){f.name=NM;ch=true}}
+  if(L.length===1){const FI=$('#edi').value.trim(),NM=$('#ednm').value.trim();if(FI!==String(f.fid||'')){f.fid=FI;ch=true;if(FI&&fx.some(o=>o!==f&&o.sys===f.sys&&String(o.fid||'')===FI))dupF=FI}if(NM&&NM!==f.name){f.name=NM;ch=true}}
   if(a!=null){const w=f.ch||1;if(L.length>1&&ca+w-1>512){cu++;ca=1}f.u=cu;f.a=ca;ca+=w;ch=true}else if(u!=null&&u!==f.u){f.u=u;ch=true}
   if(f.u&&f.a)f.abs=(f.u-1)*512+f.a;if(ch){f.edited=true;f.saved=false;n++}});
  if(n){undoS.push(snap);if(undoS.length>30)undoS.shift()}
  $('#edd').hidden=true;markClashes();applyFilter(false);updNav();refreshDmx();mkLabels();if(sel!=null&&fx[sel]){setDet(sel);if(!$('#det3').hidden)panel(sel)}
- toast(n+' Lampen geändert'+(skip?' · '+skip+' ohne passenden Modus':'')+(dupF?' · Achtung: FID '+dupF+' ist jetzt doppelt vergeben':'')+(a!=null&&L.some(f=>resAt(f.u,f.a,f.ch).length)?' · Achtung: Adresse ist schon durch eine nicht geladene Lampe belegt':'')+' – über ☰ speichern oder rückgängig machen.')}
+ toast(n+' Lampen geändert'+(skip?' · '+skip+' ohne passenden Modus':'')+(dupF?' · Achtung: FID '+dupF+' ist jetzt doppelt vergeben':'')+(a!=null&&L.some(f=>resAt(f.u,f.a,f.ch,f.sys||'').length)?' · Achtung: Adresse ist schon durch eine nicht geladene Lampe belegt':'')+' – über ☰ speichern oder rückgängig machen.')}
 $('#edok').onclick=applyEdit;$('#edno').onclick=()=>{$('#edd').hidden=true};$('#edd').onclick=e=>{if(e.target.id==='edd')$('#edd').hidden=true};
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:r&3|8).toString(16)})).toUpperCase();
 function mat2s(m){const e=m.elements,r=n=>{const v=+n.toFixed(6);return Object.is(v,-0)?0:v};return'{'+[e[0],e[1],e[2]].map(r)+'}{'+[e[4],e[5],e[6]].map(r)+'}{'+[e[8],e[9],e[10]].map(r)+'}{'+[e[12]*1000,e[13]*1000,e[14]*1000].map(r)+'}'}
@@ -149,8 +149,8 @@ function packMvr(doc,trim,extra){let xs=new XMLSerializer().serializeToString(do
  return fflate.zipSync(out)}
 const safeName=n=>n.replace(/\.mvr$/i,'').replace(/[\\/:*?"<>|]+/g,'_').trim()||'MVR';
 async function saveMvr(){const E=fx.filter(f=>f.edited&&f.el),rd=((ROT-ROT0)%360+360)%360;if(!E.length&&!ROT){toast('Keine Änderungen vorhanden.');return}
- const rows=E.map(f=>{const o=f.orig||{},c=[];if(o.u!==f.u||o.a!==f.a)c.push('Adresse '+(o.u?o.u+'.'+o.a:'–')+' → <b>'+(f.u?f.u+'.'+f.a:'–')+'</b>');if(o.mode!==f.mode)c.push('Modus '+esc(o.mode||'–')+' → <b>'+esc(f.mode||'–')+'</b>');if(o.layer!==f.layer)c.push('Layer '+esc(o.layer||'–')+' → <b>'+esc(f.layer||'–')+'</b>');if('fid' in o&&o.fid!==f.fid)c.push('FID '+esc(o.fid||'–')+' → <b>'+esc(f.fid||'–')+'</b>');if('name' in o&&o.name!==f.name)c.push('Name '+esc(o.name||'–')+' → <b>'+esc(f.name)+'</b>');
-  return'<div class="r"><b style="color:'+esc(f.col)+';min-width:3.2em;font-size:17px">'+cell(f.fid)+'</b><span>'+esc(f.name)+'<br>'+(c.join(' · ')||'wie im Original')+'</span></div>'}).join('');
+ const rows=E.map(f=>{const o=f.orig||{},c=[];if(o.u!==f.u||o.a!==f.a)c.push('Adresse '+(o.u?o.u+'.'+o.a:'–')+' → <b>'+(f.u?f.u+'.'+f.a:'–')+'</b>');if(o.mode!==f.mode)c.push('Modus '+esc(o.mode||'–')+' → <b>'+esc(f.mode||'–')+'</b>');if(o.layer!==f.layer)c.push('Layer '+esc(o.layer||'–')+' → <b>'+esc(f.layer||'–')+'</b>');if('fid' in o&&o.fid!==f.fid)c.push('FID '+esc(o.fid||'–')+' → <b>'+esc(fidT(f)||'–')+'</b>');if('name' in o&&o.name!==f.name)c.push('Name '+esc(o.name||'–')+' → <b>'+esc(f.name)+'</b>');
+  return'<div class="r"><b style="color:'+esc(f.col)+';min-width:3.2em;font-size:17px">'+cell(fidT(f))+'</b><span>'+esc(f.name)+'<br>'+(c.join(' · ')||'wie im Original')+'</span></div>'}).join('');
  if(!(await openList(E.length?E.length+' Lampe'+(E.length>1?'n':'')+' geändert':'Neue Ausrichtung','<p>Diese Änderungen kommen in die neue MVR. Das Original bleibt unverändert.</p>'+(ROT?'<div class="r"><b style="min-width:3.2em;font-size:17px">↻</b><span>Ganze MVR um <b>'+ROT+'°</b> gedreht (im Uhrzeigersinn, von oben gesehen)</span></div>':'')+rows,'Weiter')))return;
  const how=await saveHow();if(!how)return;if(how==='replace'){try{const n=writeEdits(),bytes=packMvr(mvrDoc,false);await projFor();await fReplace(curFile.id,bytes.buffer);fx.forEach(f=>{if(f.edited)f.saved=true});ROT0=ROT;renderTable();toast('„'+fileName+'“ im Projekt ersetzt'+(n?' ('+n+' Lampen geändert'+(ROT?', '+ROT+'° gedreht':'')+')':ROT?' (neue Ausrichtung)':'')+'.')}catch(e){status('Ersetzen fehlgeschlagen: '+(e.message||e),null,true)}return}
  const nm=await askName('Wie soll die geänderte MVR heißen?',safeName(fileName||'Patch')+(ROT&&!E.length?'_gedreht':'_bearbeitet'));if(nm==null)return;
@@ -160,27 +160,30 @@ async function saveMvr(){const E=fx.filter(f=>f.edited&&f.el),rd=((ROT-ROT0)%360
  catch(e){status('Speichern fehlgeschlagen: '+(e.message||e),null,true)}}
 /* ===== DMX-Detailansicht je Universum (alle 512 Adressen, Bearbeiten) ===== */
 let dxU=null,dxA=null;
-const emptyU=u=>({u,l:[],r:[],ocr:new Uint16Array(512),occ:new Uint16Array(512),cnt:new Uint8Array(512),used:0,dbl:0,over:0,unk:0,mx:0,runs:[],fit:512,free:512});
-function fxRow(f){return'<div class="r" data-f="'+f.i+'" style="cursor:pointer"><b style="color:'+esc(f.col)+';min-width:3.2em;font-size:17px">'+cell(f.fid)+'</b><span>'+esc(f.name)+' · <b>'+f.u+'.'+f.a+(f.ch?'–'+(f.a+f.ch-1):'')+'</b> · '+esc(f.mode||'–')+' · '+(f.ch?f.ch+' Kanäle':'Kanalzahl unbekannt')+(plug(f)?' · Plugbox <b>'+esc(plug(f))+'</b>':'')+(f.clash?' · ⚠ Überschneidung':'')+'</span><button class="btn" data-e="'+f.i+'" type="button">Bearbeiten</button><button class="btn" data-g="'+f.i+'" type="button">In 3D</button></div>'}
-function showUni(u){dxU=u;const M=dmxModel(),m=M.find(x=>x.u===u)||emptyU(u),us=M.map(x=>x.u),pv=us.filter(x=>x<u).pop(),nx=us.find(x=>x>u);
- $('#dxt').textContent='Universum '+u;$('#dxp').disabled=pv==null;$('#dxn').disabled=nx==null;$('#dxp').dataset.u=pv==null?'':pv;$('#dxn').dataset.u=nx==null?'':nx;
+const emptyU=k=>({key:k,sys:String(k).split('|')[0],u:+String(k).split('|')[1],name:uname(String(k).split('|')[0],String(k).split('|')[1]),l:[],r:[],ocr:new Uint16Array(512),occ:new Uint16Array(512),cnt:new Uint8Array(512),used:0,dbl:0,over:0,unk:0,mx:0,runs:[],fit:512,free:512});
+function fxRow(f){return'<div class="r" data-f="'+f.i+'" style="cursor:pointer"><b style="color:'+esc(f.col)+';min-width:3.2em;font-size:17px">'+cell(fidT(f))+'</b><span>'+esc(f.name)+' · <b>'+f.u+'.'+f.a+(f.ch?'–'+(f.a+f.ch-1):'')+'</b> · '+esc(f.mode||'–')+' · '+(f.ch?f.ch+' Kanäle':'Kanalzahl unbekannt')+(plug(f)?' · Plugbox <b>'+esc(plug(f))+'</b>':'')+(f.clash?' · ⚠ Überschneidung':'')+'</span><button class="btn" data-e="'+f.i+'" type="button">Bearbeiten</button><button class="btn" data-g="'+f.i+'" type="button">In 3D</button></div>'}
+/* k = Schlüssel „System|Universum“ (ukey) */
+function showUni(k){dxU=k;const M=dmxModel(),m=M.find(x=>x.key===k)||emptyU(k),u=m.u,vor=x=>nat(x.sys||'~',m.sys||'~')||x.u-m.u,pv=(M.filter(x=>vor(x)<0).pop()||{}).key,nx=(M.find(x=>vor(x)>0)||{}).key;
+ $('#dxt').textContent=m.name;$('#dxp').disabled=pv==null;$('#dxn').disabled=nx==null;$('#dxp').dataset.u=pv==null?'':pv;$('#dxn').dataset.u=nx==null?'':nx;
  $('#dxs').innerHTML=m.used+' / 512 belegt · '+(m.fit?'nächste freie Adresse <b>'+(m.mx+1)+'</b> · dort passen noch <b>'+m.fit+'</b> Kanäle':'<b>bis 512 belegt</b>')+(m.free!==m.fit?' · '+(m.free-m.fit)+' frei in Lücken':'')+(m.dbl?' · ⚠ '+m.dbl+' doppelt belegt':'')+(m.over?' · ⚠ '+m.over+' über 512 hinaus':'')+(m.unk?' · '+m.unk+' ohne Kanalzahl':'');
  let h='';for(let s=0;s<512;s++){const o=m.occ[s],q=m.ocr[s],f=o?fx[o-1]:q?Object.assign({col:'#7d8590'},m.r[q-1]):null,st=f&&(s===0||(o?m.occ[s-1]!==o:m.ocr[s-1]!==q||m.occ[s-1]));
-  h+='<i data-a="'+(s+1)+'" class="'+(f?'o':'')+(st?' st':'')+(dxA===s+1?' sl':'')+(m.cnt[s]>1?' db':'')+'"'+(f?' style="background:'+esc(f.col)+'" title="'+esc('FID '+(f.fid||'–')+' · '+f.name+(o?'':' (nicht geladen)'))+'"':'')+'>'+(st?esc(f.fid||'•'):s+1)+'</i>'}
+  h+='<i data-a="'+(s+1)+'" class="'+(f?'o':'')+(st?' st':'')+(dxA===s+1?' sl':'')+(m.cnt[s]>1?' db':'')+'"'+(f?' style="background:'+esc(f.col)+'" title="'+esc('FID '+(fidT(f)||'–')+' · '+f.name+(o?'':' (nicht geladen)'))+'"':'')+'>'+(st?esc(f.fid||'•'):s+1)+'</i>'}
  $('#dxg').innerHTML=h;let inf='Tippe auf eine Adresse: Du siehst die Lampe und kannst Universum, Adresse, Modus und Layer ändern.';
  if(dxA){const hit=m.l.filter(f=>dxA>=f.a&&dxA<=f.a+(f.ch||1)-1);
   if(hit.length)inf='<b>Adresse '+u+'.'+dxA+'</b>'+(hit.length>1?' – ⚠ Überschneidung von '+hit.length+' Lampen':'')+hit.map(fxRow).join('')+(m.ocr[dxA-1]?'<br>⚠ auch '+resTxt(m.r[m.ocr[dxA-1]-1]):'');
   else if(m.ocr[dxA-1])inf='<b>Adresse '+u+'.'+dxA+'</b> '+resTxt(m.r[m.ocr[dxA-1]-1]);
   else{let n=0;for(let s=dxA-1;s<512&&!m.cnt[s];s++)n++;inf='<b>Adresse '+u+'.'+dxA+'</b> ist frei · ab hier '+n+' Kanäle am Stück frei'}}
- $('#dxi').innerHTML=inf;$('#dxl').innerHTML='<b>'+m.l.length+' Lampen in Universum '+u+'</b>'+m.l.slice().sort((a,b)=>a.a-b.a).map(fxRow).join('');$('#dmxd').hidden=false}
+ $('#dxi').innerHTML=inf;$('#dxl').innerHTML='<b>'+m.l.length+' Lampen in '+esc(m.name)+'</b>'+m.l.slice().sort((a,b)=>a.a-b.a).map(fxRow).join('');$('#dmxd').hidden=false}
 function refreshDmx(){if(!document.body.classList.contains('xt'))try{showTrv()}catch(e){}if(TV)try{trvInfo()}catch(e){}if(dmxOn())showDmx();if(!$('#dmxd').hidden)showUni(dxU)}
-$('#dmxl').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(b){dxA=null;showUni(+b.dataset.u);$('#dxb').scrollTop=0}});
+$('#dmxl').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(b){dxA=null;showUni(b.dataset.u);$('#dxb').scrollTop=0}});
 $('#dxg').onclick=e=>{const c=e.target.closest('i[data-a]');if(c){dxA=+c.dataset.a;showUni(dxU);const f=lpAt(dxU,dxA);if(f)lampPop(f.i)}};
 $('#dxb').addEventListener('click',e=>{const b=e.target.closest('[data-e],[data-g]');if(!b){const r=e.target.closest('#dxi [data-f],#dxl [data-f]');if(r)lampPop(+r.dataset.f);return}if(b.dataset.e!=null)openEdit([+b.dataset.e]);else{$('#dmxd').hidden=true;document.body.classList.remove('dmxo');to3d(+b.dataset.g)}});
-$('#dxp').onclick=$('#dxn').onclick=e=>{const u=e.currentTarget.dataset.u;if(u){dxA=null;showUni(+u)}};$('#dxc').onclick=()=>pop($('#dmxd'),false);
+$('#dxp').onclick=$('#dxn').onclick=e=>{const u=e.currentTarget.dataset.u;if(u){dxA=null;showUni(u)}};$('#dxc').onclick=()=>pop($('#dmxd'),false);
 /* ===== Filter: nur bestimmte Layer / Lampentypen zeigen ===== */
 let LAYS=[],SM={},curFile=null;const FL={lay:new Set(),typ:new Set()},tkey=f=>f.type||f.spec||'?';
-function shown(f){return!FL.lay.has(f.layer)&&!FL.typ.has(tkey(f))}
+/* shownB: nach Layer/Typ sichtbar (andere Systeme stehen grau im 3D) · shown: gehört zusätzlich zum gewählten System */
+function shownB(f){return!FL.lay.has(f.layer)&&!FL.typ.has(tkey(f))}
+function shown(f){return shownB(f)&&sysOn(f)}
 const TRX=/truss|travers|pipe|rohr|leiter|ladder|tower|rigg/i;
 /* lang und schlank = Traverse/Rohr */
 function slimObj(o){const B=new THREE.Box3(),tb=new THREE.Box3(),inv=new THREE.Matrix4(),mm=new THREE.Matrix4();inv.copy(o.matrixWorld).invert();
@@ -192,7 +195,7 @@ function classify(){wUpd();const OV=trovOf(fileName);
   o.userData.tr=tr;if(tr)o.userData.truss=1})}
 function indexScene(){classify();SM={};world.children.forEach(L=>{const n=L.userData.layer;if(n==null)return;const a=SM[n]=SM[n]||[];(function rec(o){if(o.userData.fid!==undefined)return;if(o.isMesh)a.push(o);o.children.forEach(rec)})(L)})}
 function updFbar(){const a=FL.lay.size,b=FL.typ.size;$('#fbar').hidden=!(a||b);$('#fbt').textContent='Filter aktiv: '+[a?a+' Layer':'',b?b+' Lampentyp'+(b>1?'en':''):''].filter(Boolean).join(' und ')+' ausgeblendet · '+fx.filter(shown).length+' von '+fx.length+' Lampen sichtbar'}
-function applyFilter(refit){pxDirty();fx.forEach(f=>{f.g.visible=shown(f)});for(const n in SM){const on=!FL.lay.has(n);SM[n].forEach(m=>{m.visible=on})}
+function applyFilter(refit){pxDirty();fx.forEach(f=>{f.g.visible=shownB(f)});for(const n in SM){const on=!FL.lay.has(n);SM[n].forEach(m=>{m.visible=on})}
  if(sel!=null&&fx[sel]&&!shown(fx[sel])){closePanel();mark3d(null);sel=null;$('#det').textContent='Kein Gerät ausgewählt.'}
  updFbar();renderTable();updNav();if(refit!==false&&R)fit(lastAll,curPre);if(stkOn)try{stkBuild()}catch(e){}dirty=true}
 function fillFilter(){const lc={},tc={};fx.forEach(f=>{lc[f.layer]=(lc[f.layer]||0)+1;tc[tkey(f)]=(tc[tkey(f)]||0)+1});
@@ -210,15 +213,15 @@ $('#flx').onclick=$('#flx2').onclick=()=>{$('#fld').hidden=true};$('#mfilt').onc
  ein Pop-up mit allen Angaben. ◀ ▶ (oder Wischen, Pfeiltasten) = vorige/nächste Lampe im selben Universum nach Adresse. Schließen: ✕, daneben tippen,
  Esc oder Zurück. Die Liste unter dem Raster bleibt unverändert; das Raster markiert die gezeigte Lampe mit. */
 let LP=null;
-const lpAt=(u,a)=>fx.find(f=>f.u===u&&f.a&&(f.ch?a>=f.a&&a<=f.a+f.ch-1:a===f.a));
-function lampPop(i){const f=fx[i];if(!f)return;const L=fx.filter(x=>x.u===f.u&&x.a).sort((a,b)=>a.a-b.a||nat(a.fid||a.name,b.fid||b.name));let k=L.indexOf(f);if(k<0){L.unshift(f);k=0}LP={L,k};lpShow()}
+const lpAt=(k,a)=>fx.find(f=>ukey(f)===k&&f.a&&(f.ch?a>=f.a&&a<=f.a+f.ch-1:a===f.a));
+function lampPop(i){const f=fx[i];if(!f)return;const L=fx.filter(x=>ukey(x)===ukey(f)&&x.a).sort((a,b)=>a.a-b.a||nat(fidT(a)||a.name,fidT(b)||b.name));let k=L.indexOf(f);if(k<0){L.unshift(f);k=0}LP={L,k};lpShow()}
 function lpShow(){if(!LP)return;const{L,k}=LP,f=L[k];let pos=null,tr=null;try{f.g.updateMatrixWorld(true);const p=f.g.getWorldPosition(new THREE.Vector3());pos=p.x.toFixed(2)+' / '+p.y.toFixed(2)+' / '+p.z.toFixed(2)}catch(e){}try{tr=trOf(f)}catch(e){}
  const end=f.ch?f.a+f.ch-1:0,r=[['Universum',f.u],['Adresse',f.a+(end>f.a?' – '+end:'')],['Modus',f.mode],['Kanäle',f.ch||'unbekannt'],['Typ',f.type],['Hersteller',f.mfr],['Layer',f.layer],['Traverse',tr?tr.g.label:'–'],['Position m (X/Y/Z)',pos],['3D-Modell',f.real?'ja':'nicht darstellbar']];if(plug(f))r.splice(3,0,['Plugbox',plug(f)]);
- $('#lpt').textContent='Lampe '+(k+1)+' von '+L.length+' · Universum '+f.u;$('#lpp').disabled=k<=0;$('#lpn').disabled=k>=L.length-1;$('#lpj').hidden=!showJump();
- $('#lpb').innerHTML='<div class="lph"><b style="color:'+esc(f.col)+'">'+cell(f.fid)+'</b>'+esc(f.name||'')+'</div><div class="lpg">'+r.map(([a,b])=>'<i>'+a+'</i><span>'+cell(b)+'</span>').join('')+'</div>'
-  +(f.clash&&f.cl&&f.cl.length?'<div class="lpw cr">⚠ Adressüberschneidung mit '+f.cl.map(c=>'<button class="lk" data-lp="'+c.i+'" type="button">FID '+esc(c.fid||'–')+' '+esc(c.name||'')+'</button>').join(', ')+'</div>':'')
+ $('#lpt').textContent='Lampe '+(k+1)+' von '+L.length+' · '+uname(f.sys,f.u);$('#lpp').disabled=k<=0;$('#lpn').disabled=k>=L.length-1;$('#lpj').hidden=!showJump();
+ $('#lpb').innerHTML='<div class="lph"><b style="color:'+esc(f.col)+'">'+cell(fidT(f))+'</b>'+esc(f.name||'')+'</div><div class="lpg">'+r.map(([a,b])=>'<i>'+a+'</i><span>'+cell(b)+'</span>').join('')+'</div>'
+  +(f.clash&&f.cl&&f.cl.length?'<div class="lpw cr">⚠ Adressüberschneidung mit '+f.cl.map(c=>'<button class="lk" data-lp="'+c.i+'" type="button">FID '+esc(fidT(c)||'–')+' '+esc(c.name||'')+'</button>').join(', ')+'</div>':'')
   +(f.notes&&f.notes.length?'<div class="lpw">'+f.notes.map(esc).join('<br>')+'</div>':'')+(note(f)?'<div class="dn">✎ '+esc(note(f))+'</div>':'');
- $('#lpd').hidden=false;if(!$('#dmxd').hidden&&dxU===f.u&&dxA!==f.a){dxA=f.a;showUni(dxU)}}
+ $('#lpd').hidden=false;if(!$('#dmxd').hidden&&dxU===ukey(f)&&dxA!==f.a){dxA=f.a;showUni(dxU)}}
 function lpClose(){$('#lpd').hidden=true;LP=null}
 const lpStep=d=>{if(!LP)return;const k=LP.k+d;if(k<0||k>=LP.L.length)return;LP.k=k;lpShow()};
 const lpGo=fn=>()=>{if(!LP)return;const i=LP.L[LP.k].i;lpClose();fn(i)};

@@ -8,7 +8,7 @@
  Nicht Gewähltes wird gar nicht erst aufgebaut (schneller, weniger Speicher), bleibt aber in der MVR-Datei: „Geänderte MVR speichern“ schreibt es
  unverändert mit. Ein Zuschnitt enthält nur Geladenes. Auswahl = Liste des ABgewählten je Datei: {c:{art:1}, l:{art:[Layer]}, t:{art:[Typ/Klasse]}}. */
 let RES=[];   // nicht geladene Lampen {name,fid,u,a,ch}: ihre Adressen gelten weiter als belegt
-const resAt=(u,a,n)=>RES.filter(r=>r.u===u&&r.a<a+(n||1)&&a<r.a+(r.ch||1));
+const resAt=(u,a,n,s='')=>RES.filter(r=>r.u===u&&(r.sys||'')===s&&r.a<a+(n||1)&&a<r.a+(r.ch||1));
 let IMPQ=true,IMPSKIP=[],IMPN=null,OPN=null;   // IMPQ=false: nie fragen, alles laden (automatische Tests) · OPN = zuletzt geöffnete Datei (für „Import-Auswahl ändern“)
 const IMPC=[['lamp','Lampen'],['truss','Traversen'],['motor','Motoren / Aufhängungen'],['video','Video (Leinwände, Projektoren)'],['scene','Szenerie'],['focus','Fokuspunkte']],IMPOBJ=/^(SceneObject|FocusPoint|Fixture|Support|Truss|VideoScreen|Projector)$/,LEER='(ohne Name)';
 /* Traverse schon an Art, Name oder Layer erkennbar? (gleiche Regel wie classify in 08; dort kommt die Form dazu) */

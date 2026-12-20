@@ -105,7 +105,7 @@ function areaPrev(on){if(!AR||!AR.pick)return;const bx=$('#bx');pxDirty();
  if(on){AR.prev=true;AR.cam=[Cam.position.clone(),Ctl.target.clone(),lastAll,curPre];const ids=new Set(AR.pick.ids);fx.forEach(f=>{f.g.visible=ids.has(f.i)});for(const n in SM)SM[n].forEach(m=>{m.visible=false});
   AR.pick.objs.forEach(o=>(function rec(x){if(x!==o&&(x.userData.fid!==undefined||x.userData.el))return;if(x.isMesh)x.visible=true;x.children.forEach(rec)})(o));
   bx.classList.add('pass','prev');markSel([]);fit(false,null)}
- else{AR.prev=false;fx.forEach(f=>{f.g.visible=shown(f)});for(const n in SM){const v=!FL.lay.has(n);SM[n].forEach(m=>{m.visible=v})}bx.classList.remove('pass','prev');
+ else{AR.prev=false;fx.forEach(f=>{f.g.visible=shownB(f)});for(const n in SM){const v=!FL.lay.has(n);SM[n].forEach(m=>{m.visible=v})}bx.classList.remove('pass','prev');
   cancelAnimationFrame(fly);Cam.position.copy(AR.cam[0]);Ctl.target.copy(AR.cam[1]);lastAll=AR.cam[2];curPre=AR.cam[3];Cam.lookAt(Ctl.target);Ctl.update();areaUpd()}
  areaUI();dirty=true}
 (()=>{const bx=$('#bx'),cl=(v,a,b)=>Math.max(a,Math.min(b,v));let d=null;const pts=new Map(),pin=()=>{const a=[...pts.values()],r=bx.getBoundingClientRect();return{l:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1,x:(a[0][0]+a[1][0])/2-r.left,y:(a[0][1]+a[1][1])/2-r.top}};

@@ -45,7 +45,7 @@ async function buildScene(P,prog,sel){
    if(t==='Fixture'||txt(el,'GDTFSpec'))await fixture(el,g,t);
    await walk(kid(el,'ChildList'),g)}}
  const lays=[];for(const ly of doc.querySelectorAll('Scene > Layers > Layer')){curLayer=ly.getAttribute('name')||'(ohne Name)';lays.push(curLayer);const lg=grp(ly,wr);lg.userData.layer=curLayer;await walk(kid(ly,'ChildList'),lg)}
- const res=[];for(const el of skip){if(el.tagName!=='Fixture'&&!kid(el,'Addresses'))continue;const ad=kids(kid(el,'Addresses'),'Address'),a=addr(((ad.find(x=>(x.getAttribute('break')||'0')==='0')||ad[0])||{}).textContent);if(!a||!a.u||!a.a)continue;let ch=null;try{const md=(await gdtf(txt(el,'GDTFSpec'))).modes[txt(el,'GDTFMode')];ch=md?md.ch:null}catch(e){}res.push({name:el.getAttribute('name')||'(ohne Name)',fid:txt(el,'FixtureID')||txt(el,'FixtureIDNumeric'),u:a.u,a:a.a,ch})}
+ const res=[];for(const el of skip){if(el.tagName!=='Fixture'&&!kid(el,'Addresses'))continue;const ad=kids(kid(el,'Addresses'),'Address'),a=addr(((ad.find(x=>(x.getAttribute('break')||'0')==='0')||ad[0])||{}).textContent);if(!a||!a.u||!a.a)continue;let ch=null;try{const md=(await gdtf(txt(el,'GDTFSpec'))).modes[txt(el,'GDTFMode')];ch=md?md.ch:null}catch(e){}res.push({uuid:el.getAttribute('uuid')||'',name:el.getAttribute('name')||'(ohne Name)',fid:txt(el,'FixtureID')||txt(el,'FixtureIDNumeric'),u:a.u,a:a.a,ch})}
  fx.forEach(f=>f.notes.forEach(warn));
  return{res,skip,total:n,world:wr,fx,warns,ver,prov,doc,z,L,layers:lays}}
 
