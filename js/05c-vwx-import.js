@@ -1,0 +1,32 @@
+// MVR-Betrachter – Teil von index.html. Alle js/NN-*.js sind klassische Skripte mit gemeinsamem globalem Bereich und werden
+// in der Reihenfolge der Nummern geladen. Code, der schon beim Laden läuft, darf nur Funktionen/Variablen aus DIESER oder FRÜHEREN Dateien
+// verwenden (Funktionen späterer Dateien gibt es dann noch nicht). Innerhalb von Funktionen/Ereignissen ist alles erreichbar.
+// Vectorworks-Dateien (.vwx) am PC öffnen (Umwandlung in eine MVR) und „Für das Handy speichern“
+'use strict';
+/* Die Umwandlung steckt in libs/vwx-bundle.js (Quelle: vwx-bauen/eintrag.js) und läuft als Web Worker, bei file:// direkt. Heraus kommt eine normale MVR;
+   ab da ist alles wie beim Öffnen einer MVR (Import-Fenster, Traversen, Pläne …). Plugbox, Kanalzahl und Bezugspunkte stehen als UserData in der XML
+   (<Data provider="MVR-Betrachter">), andere Programme lesen darüber hinweg. Große VWX brauchen über 1 GB Speicher, darum nicht am Handy. */
+let VWXB=null;   // Bericht der letzten Umwandlung {n, weg, name}
+const VWXMAX=15e6,istHandy=()=>!!window.AndroidBridge||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1;
+function vwxLauf(buf,sag){return new Promise((ok,no)=>{const direkt=async()=>{try{await lib(['libs/vwx-bundle.js']);await sleep();ok(window.VWXL.vwxMvr(new Uint8Array(buf),sag))}catch(e){no(e)}};
+ if(typeof Worker==='undefined'||location.protocol==='file:'){direkt();return}let w;try{w=new Worker('libs/vwx-bundle.js')}catch(e){direkt();return}let da=false;
+ w.onmessage=e=>{const d=e.data;da=true;if(d.t)sag(d.t,d.p);else if(d.ok){w.terminate();ok(d.ok)}else{w.terminate();no(new Error(d.fehler))}};w.onerror=e=>{w.terminate();if(da)no(new Error('Nicht genug Speicher oder Fehler beim Lesen ('+(e.message||'unbekannt')+').'));else direkt()};w.postMessage({buf})})}
+/* VWX → Datei mit der umgewandelten MVR; null = am Handy abgelehnt */
+async function vwxDatei(file,buf,sag){if(istHandy()&&file.size>VWXMAX){wpEnd();await openList('Vectorworks-Datei','<p>„'+esc(file.name)+'“ ist zu groß, um sie auf diesem Gerät zu lesen.</p><p><b>So geht es:</b> Die Datei am PC im MVR-Betrachter öffnen und im Menü „Datei“ → „Für das Handy speichern …“ wählen. Die kleine Datei dann hier öffnen.</p>');return null}
+ const r=await vwxLauf(buf,sag);VWXB={n:r.n,weg:r.weg,gdtf:r.gdtf,name:file.name};return new File([r.mvr],file.name.replace(/\.vwx$/i,'')+'.mvr',{type:'application/octet-stream'})}
+/* nach dem Öffnen: was übernommen und was weggelassen wurde */
+function vwxBericht(){const B=VWXB;if(!B)return;const z=(n,e,m)=>n?'<div class="r"><span>'+(n===1?e:m)+'</span><b>'+n+'</b></div>':'';
+ openList('Aus Vectorworks übernommen',z(B.n.lampen,'Lampe','Lampen')+z(B.n.traversen,'Traversenteil','Traversenteile')+z(B.n.motoren,'Motor','Motoren')+z(B.n.video,'Video-Fläche','Video-Flächen')+z(B.n.szene,'Szenen-Objekt','Szenen-Objekte')+z(B.gdtf.length,'Lampendatei (GDTF)','Lampendateien (GDTF)')
+  +(Object.keys(B.weg).length?'<h4>Nicht übernommen</h4>'+Object.entries(B.weg).map(([k,n])=>'<div class="r"><span>'+esc(k)+'</span><b>'+n+'</b></div>').join(''):'')+'<p style="margin-top:12px">Die Vectorworks-Datei bleibt unverändert. Unter „Bearbeiten“ → „Bezugspunkte der Traversen“ legst du fest, ab wo gemessen wird. Danach „Datei“ → „Für das Handy speichern …“.</p>')}
+/* UserData einer geöffneten MVR übernehmen. Was auf dem Gerät schon eingetragen ist, hat Vorrang; Bezugspunkte je Datei nur einmal (sonst käme ein zurückgestellter Punkt wieder). */
+const udFind=doc=>{const r=doc.documentElement,u=kid(r,'UserData');return u?kids(u,'Data').find(d=>d.getAttribute('provider')==='MVR-Betrachter')||null:null};
+function udApply(doc){const D=udFind(doc);if(!D)return;const M=new Map(fx.map(f=>[nkey(f),f]));let np=0;for(const e of D.children){if(e.tagName!=='Lampe')continue;const f=M.get((e.getAttribute('uuid')||'').toLowerCase());if(!f)continue;const ch=+e.getAttribute('kanaele')||0,b=e.getAttribute('plugbox')||'',s=e.getAttribute('steckplatz')||'';if(f.ch==null&&ch>0)f.ch=ch;if((b||s)&&!PLUGS[plugKey(f)]){PLUGS[plugKey(f)]={b,s};np++}}if(np)plugSave();
+ const R=kids(D,'Bezug');if(!R.length)return;const A=trefAll(),k=fileName||'',o=A[k]||{},sig=R.map(e=>['traverse','motor','meter'].map(a=>e.getAttribute(a)).join('|')).join(';');if(o._ud===sig)return;
+ R.forEach(e=>{const t=e.getAttribute('traverse'),m=e.getAttribute('motor'),s=+e.getAttribute('meter')||0;if(t&&!(t in o))o[t]=m?{m,s}:s});o._ud=sig;A[k]=o;try{localStorage.setItem('mvr-tref',JSON.stringify(A))}catch(e){}TRS=null}
+/* Bezugspunkte, Plugbox und Kanalzahl in die XML schreiben */
+function udWrite(doc){const r=doc.documentElement;let u=kid(r,'UserData');if(!u){u=doc.createElement('UserData');r.insertBefore(u,r.firstChild)}const alt=udFind(doc);if(alt)alt.remove();const D=doc.createElement('Data');D.setAttribute('provider','MVR-Betrachter');D.setAttribute('ver','1');const mk=(t,o)=>{const e=doc.createElement(t);for(const k in o)if(o[k]!==''&&o[k]!=null)e.setAttribute(k,o[k]);D.appendChild(e)};
+ fx.forEach(f=>{const p=PLUGS[plugKey(f)]||{};if(f.uuid&&(p.b||p.s||f.ch))mk('Lampe',{uuid:f.uuid,plugbox:p.b,steckplatz:p.s,kanaele:f.ch})});const TR=trefGet();trs().G.forEach(g=>{const v=TR[g.sig];if(!v||g.vert)return;if(typeof v==='object')mk('Bezug',{traverse:g.sig,motor:v.m,meter:(+v.s).toFixed(3)});else mk('Bezug',{traverse:g.sig,meter:v})});if(D.children.length)u.appendChild(D);else if(!u.children.length)u.remove()}
+/* alles Geladene samt Bezugspunkten und Plugbox als eine MVR; nicht Importiertes und ungenutzte Modelle bleiben weg */
+async function handySave(){if(!fx.length)return;const nm=await askName('Wie soll die Datei für das Handy heißen?',safeName(fileName||'MVR')+(/_Handy$/i.test(safeName(fileName||''))?'':'_Handy'),'Enthält alles Geladene mit Patch, Plugbox und Bezugspunkten. Die Endung .mvr wird automatisch ergänzt.');if(nm==null)return;
+ try{const r=cropBytes(fx.map(f=>f.i),true,null,{alle:true,user:udWrite}),name=safeName(nm)+'.mvr';fx.forEach(f=>{if(f.edited)f.saved=true});await saveBlob(new Blob([r.bytes],{type:'application/octet-stream'}),name);renderTable();toast('„'+name+'“ gespeichert ('+r.nf+' Lampen, '+(r.nt+r.ng)+' weitere Objekte, '+(r.bytes.length/1048576).toFixed(1).replace('.',',')+' MB).')}catch(e){status('Speichern fehlgeschlagen: '+(e.message||e),null,true)}}
+$('#mvwx').onclick=()=>$('#f').click();$('#mhandy').onclick=handySave;
