@@ -1,0 +1,179 @@
+/* MVR-Betrachter – neues Design „Industrial / Safety Orange“ (ab 3.29).
+   Jede Regel beginnt mit body.db: Ohne diese Klasse sieht die App aus wie bisher (betrachter.css). Umschalten: ☰ → Anzeige → „Neues Design“ (setDesign in 03-3d.js).
+   Nur Aussehen, keine Funktionen. Farben, Größen und Abstände stehen oben als Variablen; darunter wird nur mit ihnen gearbeitet. */
+@font-face{font-family:Barlow;src:url(schriften/barlow-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Barlow;src:url(schriften/barlow-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Barlow;src:url(schriften/barlow-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Barlow;src:url(schriften/barlow-700.woff2) format("woff2");font-weight:700 900;font-display:swap}
+@font-face{font-family:BarlowC;src:url(schriften/barlowc-600.woff2) format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:BarlowC;src:url(schriften/barlowc-700.woff2) format("woff2");font-weight:700 900;font-display:swap}
+
+/* ---------- 1. Designsystem ---------- */
+body.db{
+ /* Flächen */ --bg:#17191B;--p:#25292C;--k:#303438;--o:#41464A;--cell:#25292C;--view:#17191B;--ov:#2b2f33f7;--chip:#25292ceb;--gh:#ffffff12;
+ /* Linien, Text */ --l:#454B50;--t:#E7E8E8;--m:#A9AFB3;--tick:#ffffff30;
+ /* Akzent: --a = Schrift/Linie, --ab = Füllung, --on = Schrift darauf */ --a:#F07828;--ab:#F07828;--ah:#ff8b3d;--ad:#C65D20;--on:#17191B;
+ /* Zustände */ --hov:#2b2f33;--rs:#4b3324;--rm:#38291f;--err:#ff8f86;--errf:#d8402f;--warn:#f2c14e;--ok:#63c98a;
+ /* Form */ --r:3px;--r2:2px;--hb:38px;--sh:0 10px 30px #0009;--foc:0 0 0 2px #F0782847;
+ /* Schrift */ --hd:BarlowC,"Arial Narrow",system-ui,sans-serif;--g1:transparent;--g2:transparent;
+ background:var(--bg);color:var(--t);font-family:Barlow,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body.db.light{--bg:#E9EBEC;--p:#F7F8F8;--k:#FFFFFF;--o:#D3D7D9;--cell:#DDE0E2;--view:#E4E6E7;--ov:#fffffff7;--chip:#f7f8f8ee;--gh:#0000000f;
+ --l:#B7BDC1;--t:#1B1E20;--m:#545B60;--tick:#00000030;--a:#A9430A;--ab:#F07828;--ah:#ff8b3d;--ad:#C65D20;--on:#17191B;
+ --hov:#DFE2E4;--rs:#FBD9C2;--rm:#F7E6DA;--err:#b3261e;--errf:#c9331f;--warn:#8a5d00;--ok:#1d7a42;--sh:0 10px 30px #0003;--foc:0 0 0 2px #F0782866}
+/* in Fenstern liegt alles eine Stufe heller */
+body.db .dlg,body.db #menu,body.db #xsl,body.db #jml,body.db #vwl,body.db .wpc{--p:#303438;--bg:#212427;--k:#3a3f43;--o:#4a5054;--l:#50575c;--cell:#25292C}
+body.db.light .dlg,body.db.light #menu,body.db.light #xsl,body.db.light #jml,body.db.light #vwl,body.db.light .wpc{--p:#FFFFFF;--bg:#F1F3F3;--k:#F1F3F3;--o:#DDE0E2;--l:#BFC5C8;--cell:#E4E7E8}
+body.db button,body.db input,body.db select,body.db textarea{font-family:inherit}
+body.db :focus-visible{outline:2px solid var(--a);outline-offset:2px}
+body.db *{scrollbar-color:var(--o) transparent}
+
+/* ---------- 2. Knöpfe: grau, je Bereich eine orange Hauptaktion ---------- */
+body.db .btn{min-height:var(--hb);padding:0 14px;border:1px solid var(--l);border-radius:var(--r);background:var(--k);color:var(--t);font-family:var(--hd);font-weight:600;font-size:16px;justify-content:center;transition:background .1s}
+body.db .btn.ghost{background:var(--k);color:var(--t);border-color:var(--l)}
+body.db .btn:active:not(:disabled){background:var(--o)}
+body.db :is(#padd,#pok,#fml,.hz-auf label.btn,#svsh,#exgo,#plgo,#stgo,#skgo,#pvs,#pxgo,#clok,#edok,#flx,#crproj,#cfok,#nmok,#dgc,#qsfo,#lpe,#de,#dem,#pe,#medit2,#supd,#sapk,#bxok,#tzx,#trpdf),body.db #start .big{background:var(--ab);border-color:var(--ab);color:var(--on)}
+body.db :is(#padd,#pok,#fml,.hz-auf label.btn,#svsh,#exgo,#plgo,#stgo,#skgo,#pvs,#pxgo,#clok,#edok,#flx,#crproj,#cfok,#nmok,#dgc,#qsfo,#lpe,#de,#dem,#pe,#medit2,#supd,#sapk,#bxok,#tzx,#trpdf):active:not(:disabled){background:var(--ad);border-color:var(--ad)}
+body.db .btn:disabled{opacity:.4;cursor:default}
+body.db .dlg .btn,body.db #det3 .btn{padding-top:5px;padding-bottom:5px}
+body.db .xb{border-radius:var(--r);background:var(--k);border-color:var(--l);font-size:15px}
+body.db .ib{border-radius:var(--r);border-width:1px;border-color:var(--l);font:700 15px/1 var(--hd)}body.db .ib.on{color:var(--on);background:var(--ab);border-color:var(--ab)}
+body.db .ar,body.db .rfb .btn{border-radius:var(--r)}
+body.db .lk,body.db #cfb .sqs{color:var(--a);text-underline-offset:3px;font-size:14px}
+body.db #ntx{border-radius:var(--r);color:var(--on)}
+@media (hover:hover){
+ body.db .btn:hover:not(:disabled),body.db .xb:hover,body.db .ar:hover:not(:disabled),body.db .jb:hover,body.db .xsb:hover:not(:disabled){background:var(--o)}
+ body.db .ib:not(.on):hover{color:var(--t);border-color:var(--m)}
+ body.db :is(#padd,#pok,#fml,.hz-auf label.btn,#svsh,#exgo,#plgo,#stgo,#skgo,#pvs,#pxgo,#clok,#edok,#flx,#crproj,#cfok,#nmok,#dgc,#qsfo,#lpe,#de,#dem,#pe,#medit2,#supd,#sapk,#bxok,#tzx,#trpdf):hover:not(:disabled),body.db #start .big:hover{background:var(--ah);border-color:var(--ah)}
+ body.db .lk:hover,body.db #cfb .sqs:hover{color:var(--ah)}body.db.light .lk:hover{color:var(--ad)}
+}
+
+/* ---------- 3. Kopf, Logo ---------- */
+body.db header{background:var(--p);padding:8px 12px;gap:6px 8px}
+body.db .lgo{display:inline-block;width:26px;height:26px;flex:0 0 auto}body.db .lgo path:first-child{fill:var(--ab)}body.db .lgo path+path{fill:none;stroke:var(--t);stroke-width:7.5;stroke-miterlimit:6}
+body.db h1{display:flex;align-items:center;gap:9px;font-family:var(--hd);font-size:22px;font-weight:600}body.db .wmk b{font-weight:700}body.db .wmk{overflow:hidden;text-overflow:ellipsis}
+body.db #hver{font-family:Barlow,sans-serif;font-size:13px}body.db h1 .ib{margin-left:0;flex:0 0 26px}
+body.db header .btn{min-width:40px}
+@media(max-width:440px){body.db header h1{gap:7px;font-size:18px!important}body.db .lgo{width:22px;height:22px}body.db #hver{display:none}}
+@media(max-width:379px){body.db header .wmk{font-size:0}body.db header .wmk b{font-size:19px}}
+
+/* ---------- 4. Umschalter: aktive Seite = hellere Fläche mit oranger Kante ---------- */
+body.db :is(#tabs,#sbs,#ptabs,.rfm2),body.db.split #rseg,body.db #rseg{background:var(--p);border:1px solid var(--l);border-radius:var(--r);padding:2px}
+body.db .sg{top:2px;bottom:2px;border-radius:var(--r2);background:var(--o);box-shadow:inset 0 -3px 0 var(--ab)}
+body.db :is(.tab,.rt){font-family:var(--hd);font-size:17px;font-weight:600;color:var(--m)}body.db .sbt{font-family:var(--hd);font-size:15.5px;font-weight:600;color:var(--m)}
+body.db :is(.tab,.rt,.sbt).on{color:var(--t);font-weight:600}
+body.db .rfm2 button{font-family:var(--hd);font-size:16px;font-weight:600;color:var(--m);border-radius:var(--r2)}body.db .rfm2 button.on{background:var(--o);color:var(--t);box-shadow:inset 0 -3px 0 var(--ab)}
+body.db #sysb{background:var(--p)}body.db #sysb button{border-radius:var(--r);font-family:var(--hd);font-size:18px;background:var(--k)}body.db #sysb button.on{background:var(--ab);border-color:var(--ab);color:var(--on)}body.db #sysb button.on small{color:var(--on)}
+@media (hover:hover){body.db :is(.tab,.rt,.sbt):not(.on):hover,body.db .rfm2 button:not(.on):hover:not(:disabled){color:var(--t);background:var(--gh)}body.db #sysb button:not(.on):hover{background:var(--o)}}
+
+/* ---------- 5. Felder, Listen, Schalter ---------- */
+body.db :is(#q,.hrow input,.xsb,.jb,.rfi,.rfs,#lbq,.lbr input,.dlg label.f input:not([type=range]):not([type=checkbox]),.dlg label.f select,.nl textarea,#cfb .sqn,.r .trs,.r .trv,#pvk select,#qsfi){border-radius:var(--r);border-color:var(--l)}
+body.db :is(#q,.hrow input){background:var(--p);min-height:40px}body.db .xsb,body.db .jb{background:var(--p);color:var(--t)}body.db .dlg .xsb{background:var(--bg)}
+body.db :is(input,textarea)::placeholder{color:var(--m);opacity:1}
+body.db :is(#q,.hrow input,.rfi,.rfs,#lbq,.lbr input,.dlg label.f input:not([type=range]):not([type=checkbox]):not([type=radio]),.nl textarea,#cfb .sqn,.iei):focus{outline:0;border-color:var(--ab);box-shadow:var(--foc)}
+body.db .xsb.on{box-shadow:var(--foc)}
+body.db .jb{font-size:15px}
+body.db .iei{border-radius:var(--r2);border-color:var(--ab)}body.db .iei.bad{border-color:var(--errf)}
+body.db .dlg input[type=checkbox],body.db #trdh input[type=checkbox],body.db .mi.sw .tg{border-radius:var(--r);background:var(--o)}body.db .dlg input[type=checkbox]::after,body.db #trdh input[type=checkbox]::after,body.db .mi.sw .tg::after{border-radius:var(--r2);box-shadow:none}
+body.db .dlg input[type=checkbox]:checked,body.db #trdh input[type=checkbox]:checked,body.db .mi.sw.on .tg{background:var(--ab);border-color:var(--ab)}
+body.db .dlg input[type=checkbox]:indeterminate{background:var(--ad);border-color:var(--ad)}
+body.db input[type=range].sl{border-radius:var(--r)}body.db input[type=range].sl::-webkit-slider-thumb{border-radius:var(--r)}body.db input[type=range].sl::-moz-range-thumb{border-radius:var(--r)}
+body.db kbd{border-radius:var(--r)}
+
+/* ---------- 6. Fenster, Menü, Aufklapplisten ---------- */
+body.db :is(.dlg,.wpc){border-radius:4px;border-top:3px solid var(--ab);box-shadow:var(--sh)}
+body.db .dlg>b,body.db .dh b,body.db :is(#dmxh,#dmxdh,#trvh,#trdh)>b{font-family:var(--hd);font-size:22px;font-weight:700}
+body.db .dlg p{font-size:14px}body.db .dlg label{font-size:16px}
+body.db :is(#menu,#xsl,#jml,#vwl){border-radius:4px;border-top:3px solid var(--ab);padding:5px;box-shadow:var(--sh)}
+body.db .mi{border-radius:var(--r2);font-size:16px}body.db .mg{border-radius:var(--r2);color:var(--t);font-family:var(--hd);font-size:17.5px}body.db .mg::after{color:var(--a)}
+body.db #xsl .mi.on{color:var(--a)}
+@media (hover:hover){body.db .mi:hover:not(:disabled),body.db .mg:hover{background:var(--o)}}
+body.db :is(.fl,#stf,#clf,#skl,#plhf,.ig,.lbt,#pxq,#skqh,.trw,#rfp,.fdr){border-radius:var(--r)}
+body.db .ig{background:var(--bg)}body.db .igm span{font-family:var(--hd);font-size:18px}
+body.db #cfb h4{font-family:var(--hd);font-size:18px;color:var(--t);margin-top:16px}body.db .sth{font-family:var(--hd);font-size:18px}
+body.db .stt{border-radius:var(--r);background:var(--bg)}body.db .stt b{font-family:var(--hd);font-size:28px;font-weight:700}body.db .sbr .tk,body.db .sbr .tk i{border-radius:0}
+body.db .lbs{text-transform:none;letter-spacing:0;font-size:13px}
+body.db :is(#fbar,#cbar){border-radius:var(--r);font-size:14px}body.db #fbar{background:color-mix(in srgb,var(--ab) 10%,transparent);border-color:color-mix(in srgb,var(--ab) 45%,transparent)}
+body.db #cbar{color:var(--err);background:color-mix(in srgb,var(--errf) 14%,transparent);border-color:color-mix(in srgb,var(--errf) 60%,transparent)}
+body.db .cr{color:var(--err)!important}
+body.db :is(#mbar,#msb,#tzb,#bxh,#optb,.rfw){border-radius:4px}body.db #mbar{border:1px solid var(--l);border-top:3px solid var(--ab)}body.db #mbar b{font-family:var(--hd);font-size:18px}
+body.db .bar,body.db .bar i,body.db .wpbar,body.db .wpbar i{border-radius:var(--r2)}body.db .bar i{background:var(--ab)}
+body.db .nt,body.db .dn{color:var(--warn)}
+body.db :is(.uh,.trc) b{font-family:var(--hd);font-size:18px}
+
+/* ---------- 7. Patch: Infofeld und Tabelle ---------- */
+body.db #side{gap:8px;padding:8px 10px}body.db.split #side{padding-top:56px}
+body.db #det{border-radius:var(--r);padding:9px 12px;font-size:15px;line-height:1.5}body.db #det b{color:var(--t);font-weight:600}body.db #det>b:first-child{font-family:var(--hd);font-size:30px!important;font-weight:700;line-height:1;margin-right:4px}
+body.db #tw{border-radius:var(--r)}body.db table{font-size:15px}
+body.db th{background:var(--k);font-family:var(--hd);font-size:15.5px;font-weight:600;padding:8px 10px;box-shadow:inset 0 -1px 0 var(--l)}
+body.db #tb td{height:40px;padding:4px 10px;border-top:1px solid color-mix(in srgb,var(--l) 62%,transparent)}
+body.db #tb td.fid{font-family:var(--hd);font-size:24px;font-weight:700;color:var(--t);padding-left:15px;background:linear-gradient(var(--c),var(--c)) 0 0/5px 100% no-repeat}
+body.db td.ua{color:var(--t);font-weight:600}
+body.db #tb tr.gh td{background:var(--p);border-top:1px solid var(--o);height:44px;font-family:var(--hd);font-size:19px;font-weight:700;padding:7px 10px}body.db tr.gh .n{font-family:Barlow,sans-serif;font-size:13.5px}
+body.db .gsl{border-radius:var(--r);background:var(--k);color:var(--t);font-family:var(--hd);font-size:14px;font-weight:600}
+body.db .sw:not(.mi){border-radius:1px;width:12px;height:12px;vertical-align:-1px}
+body.db .cw{border-radius:var(--r2);background:var(--errf)}
+body.db #tb tr.ed td:first-child{box-shadow:none}body.db #tb tr.ed td.fid{background:linear-gradient(225deg,var(--ab) 8px,transparent 8.5px) 100% 0/14px 14px no-repeat,linear-gradient(var(--c),var(--c)) 0 0/5px 100% no-repeat}
+body.db.noed #tb tr.ed td.fid{background:linear-gradient(var(--c),var(--c)) 0 0/5px 100% no-repeat}
+/* überfahren: eine Stufe heller · ausgewählt: oranges FID-Feld und Linien oben/unten (bleibt auch beim Überfahren) · Mehrfachauswahl: getönt mit Haken */
+@media (hover:hover) and (pointer:fine){body.db #tb tr[data-i]:hover td:not(.fid){background:var(--hov)}body.db #tb tr[data-i]:hover td.fid{background-color:var(--hov)}body.db .gsl:hover{background:var(--o)}}
+body.db #tb tr.hv td:not(.fid){background:var(--hov)}body.db #tb tr.hv td.fid{background-color:var(--hov)}
+body.db #tb tr.m td:not(.fid){background:var(--rm)}body.db #tb tr.m td.fid{background-color:var(--rm)}body.db tr.m td:first-child::before{font-size:16px;vertical-align:2px}
+body.db #tb tr.s td:not(.fid){background:var(--rs);box-shadow:inset 0 2px 0 var(--ab),inset 0 -2px 0 var(--ab)}
+body.db #tb tr.s td.fid{background:linear-gradient(var(--c),var(--c)) 0 0/5px 100% no-repeat,var(--ab);color:var(--on)}body.db #tb tr.s td.fid .iei{color:var(--t)}
+body.db.big #tb td{padding-top:10px;padding-bottom:10px}body.db.big #tb td.fid{font-size:42px}body.db.big td.ua{font-size:32px}body.db.big #tb tr.gh td{font-size:22px}body.db.big th{font-size:18px}
+@media(max-width:480px){body.db #tb td{padding-left:7px;padding-right:7px}body.db #tb td.fid{padding-left:12px}body.db th{padding-left:7px;padding-right:7px}body.db .sbt{font-size:14.5px}}
+
+/* ---------- 8. 3D-Ansicht ---------- */
+body.db #cams .btn{min-height:36px;font-size:15.5px;border-radius:var(--r);background:var(--chip)}body.db #cams .btn:is(.on,.act){background:var(--ab);color:var(--on);border-color:var(--ab)}
+@media (hover:hover){body.db #cams .btn:not(.on):not(.act):hover{background:var(--o)}body.db #cams .btn:is(.on,.act):hover{background:var(--ah)}body.db #lg .le:hover,body.db #lg .lh:hover{background:var(--gh)}}
+body.db #lg{border:1px solid var(--l);border-radius:var(--r);padding:4px 8px 5px}body.db #lg :is(.lh,.le){font-size:13.5px}body.db #lg .le .sw{flex:0 0 12px}
+body.db #det3{border-radius:4px;border-top:3px solid var(--ab);padding:10px 12px;font-size:15px}
+body.db .ph .pt{font-family:var(--hd);font-size:28px;font-weight:700;color:var(--t)!important}body.db .pv i{text-transform:none;letter-spacing:0;font-size:13px}body.db .pv b{font-family:var(--hd);font-size:30px;line-height:1.05}body.db .pm{font-size:15px}
+body.db .pnv button{border-radius:var(--r);background:var(--k);font-size:14.5px}body.db .pnv .pnt b{font-family:var(--hd);font-size:18px}body.db .pnc{font-size:13px;letter-spacing:0}
+@media (hover:hover){body.db .pnv button:hover:not(:disabled){background:var(--o)}}
+body.db :is(#fl3,#stl3) b{border-radius:var(--r2)}body.db #stl3 b{background:#9aa2a8}body.db #stl3 b.o{background:#d3d8db}
+body.db #trdi li i{border-radius:1px;background:#9aa2a8}body.db #trdi li i.o{background:#d3d8db}
+body.db #hvr{border:0;border-radius:0;box-shadow:none;background:linear-gradient(#fff,#fff) 0 0/12px 2px,linear-gradient(#fff,#fff) 0 0/2px 12px,linear-gradient(#fff,#fff) 100% 0/12px 2px,linear-gradient(#fff,#fff) 100% 0/2px 12px,linear-gradient(#fff,#fff) 0 100%/12px 2px,linear-gradient(#fff,#fff) 0 100%/2px 12px,linear-gradient(#fff,#fff) 100% 100%/12px 2px,linear-gradient(#fff,#fff) 100% 100%/2px 12px;background-repeat:no-repeat;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000)}
+body.db #hvi{border-radius:var(--r);font-size:14px}body.db #hvi b{font-family:var(--hd);font-size:17px}
+body.db #split::after{border-radius:0}
+
+/* ---------- 9. DMX und Traversen ---------- */
+body.db :is(#dmxh,#dmxdh,#trvh,#trdh,#pvh,#pvk,#pvtp,#nth){background:var(--p)}
+body.db :is(.uc,#dxi){border-radius:var(--r)}body.db :is(.uc,.tc,#trdi) canvas{border-radius:0}
+body.db .tc:active{border-color:var(--ab)}@media (hover:hover){body.db .tc:hover{border-color:var(--m)}}
+body.db #dxg i{border-radius:1px;font:500 10px Barlow,sans-serif;color:var(--m);background-color:var(--cell)}body.db #dxg i.o{color:#fff}
+body.db #dxg i.o:not(.st):not(.db){filter:brightness(.6)}body.db #dxg i.st{color:#111;font-weight:700;font-size:11px;box-shadow:none}body.db #dxg i.sl{outline-color:var(--t)}
+@media (hover:hover){body.db #dxg i:hover{outline:1px solid var(--t);outline-offset:-1px}}
+body.db .lph b{font-family:var(--hd);font-size:32px}body.db .lpw.cr{color:var(--err)}
+body.db #trdi h4{font-family:var(--hd);font-size:18px}body.db #trdi table{font-size:14px}
+body.db .ntr .fid{font-family:var(--hd);font-size:30px;font-weight:700;color:var(--t);border-left:5px solid var(--c);padding-left:9px}body.db .ntr .nt{border-radius:0}
+body.db .sqh b{font-family:var(--hd);color:var(--t);border-left:7px solid var(--c);padding-left:11px;font-size:50px}body.db .sqh span{color:var(--a);font-family:var(--hd);font-size:27px}
+body.db #trdi td.fid{font-family:var(--hd);color:var(--t)}
+body.db #rfp .ze{fill:var(--ab)}
+body.db #qssh{border-radius:50%}body.db #qsfr{border-radius:4px}
+
+/* ---------- 10. Startseite ---------- */
+body.db #start{background:var(--bg);gap:16px;padding:28px 24px}
+body.db #start .k{display:flex;align-items:center;justify-content:center;gap:14px;text-transform:none;letter-spacing:0;color:var(--t);font-family:var(--hd);font-size:clamp(30px,5vw,42px);line-height:1;font-weight:600}body.db #start .k .lgo{width:1.18em;height:1.18em}body.db #start .k .wmk{overflow:visible}
+body.db #sver{margin-top:-8px;font-size:14px}
+body.db #home>h2{display:none}body.db #home>p{font-size:16px;margin-bottom:6px}
+body.db #start small{font-size:13px;max-width:70ch}
+body.db #home{width:min(1040px,100%);display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:stretch}body.db #home[hidden]{display:none}
+body.db #home>:where(.hz,#rbox:not([hidden])){display:flex;flex-direction:column;gap:10px;background:var(--p);border:1px solid var(--l);border-radius:4px;padding:14px 16px;min-width:0;width:auto;text-align:left}
+body.db .hz-auf{order:1}body.db #home>#rbox{order:2}body.db .hz-prj{order:3}body.db .hz-srv{order:4}body.db .hz-sich{order:5}
+body.db #home>.hz-auf{flex-direction:row;flex-wrap:wrap;border-top:3px solid var(--ab)}body.db .hz-auf .btn{flex:1 1 220px;min-height:50px;font-size:19px}
+body.db .hsec{margin:0;font-family:var(--hd);font-size:21px;font-weight:700}body.db .hsec small{font-family:Barlow,sans-serif}body.db #home .hrow b{font-family:var(--hd);font-size:21px!important;font-weight:700}
+body.db .hz-sich::before{content:"Sicherung";font-family:var(--hd);font-size:21px;font-weight:700}body.db .hz-sich small{text-align:left;color:var(--m)}body.db .hz-sich .hrow .btn{flex:1}
+body.db #sbox{margin:0}body.db .empty{font-size:14.5px;text-align:left;padding:2px 0}
+body.db .pc{border-radius:var(--r);background:var(--k);padding:10px 13px}body.db .pc b{font-weight:600}body.db .stag{border-radius:var(--r2);background:var(--o);color:var(--t)}body.db .pc .sok{color:var(--ok)}
+@media (hover:hover){body.db .pc:not(.sp):hover{background:var(--o);border-color:var(--m)}}
+body.db #start .big{border-radius:var(--r);box-shadow:none;min-height:50px;font-size:19px}
+body.db #psrv{border-radius:var(--r)}body.db #proj .hrow b{font-family:var(--hd);font-size:26px;font-weight:700}
+@media (min-width:860px){body.db #home{grid-template-columns:repeat(2,minmax(0,1fr))}body.db #home>p,body.db .hz-auf{grid-column:1/-1}body.db #home>p{justify-self:center}body.db #home:has(>#rbox[hidden]) .hz-prj{grid-column:1/-1}}
+
+/* ---------- 11. Kleinigkeiten ---------- */
+body.db label.w{color:var(--t)}
+body.db #crproj[hidden]+#crfile{background:var(--ab);border-color:var(--ab);color:var(--on)}
+body.db.light #trdi td.fid b[style]{filter:brightness(.68) saturate(1.25)}
+/* Plugboxen und DMX-Cats (14e) */
+body.db #ans3 b{background:var(--ab);color:var(--on);border-radius:var(--r2);font-family:var(--hd);font-size:17px}body.db #ans3 b.z{background:#f3b98c;color:#16181a;font-size:15px}body.db .apl>div{border-radius:var(--r2)}body.db .apl button{font-size:16px}body.db #tb tr.ar td{font-size:15px}

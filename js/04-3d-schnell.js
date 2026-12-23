@@ -18,17 +18,18 @@ function smpOk(o,g=o.geometry){const m=o.material;return!!(o.isMesh&&!o.isSkinne
 function smpGet(o,n=1,g=o.geometry,s){if(!SMPON||!smpOk(o,g))return g;const e=SMP.get(g);if(e)return e===1?g:e;
  const tri=(g.index?g.index.count:g.attributes.position.count)/3;if(tri<400||(tri<SMP_MIN&&tri*n<SMP_SUM)){SMP.set(g,1);return g}
  if(!SMPQ.some(q=>q.g===g)){SMPQ.push({g,s:s||o.matrixWorld.getMaxScaleOnAxis()||1,w:tri});SMPW+=tri;smpRun()}return g}
-function smpRun(){if(SMPT)return;SMPT=setTimeout(async()=>{
+function smpRun(){if(SMPT)return;SMPT=setTimeout(async()=>{leiOpt(true);
  try{if(!window.MeshoptSimplifier){SMPL=SMPL||lib(['libs/meshopt_simplifier.js','https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_simplifier.js','https://unpkg.com/meshoptimizer@0.22.0/meshopt_simplifier.js']);await SMPL}
   await MeshoptSimplifier.ready;MeshoptSimplifier.useExperimentalFeatures=true /* für „Prune“: winzige lose Teile in groben Stufen weglassen */}catch(e){console.warn('Vereinfachen nicht möglich:',e);SMPON=false;SMPQ=[];SMPT=0;smpProg();return}
- const t0=performance.now();while(SMPQ.length&&performance.now()-t0<100){const q=SMPQ.shift(),g=q.g;SMPWD+=q.w||0;if(q.c){smcMake(q);continue}let G=null;try{G=smpMake(g,q.s)}catch(e){console.warn('Vereinfachen:',e)}SMP.set(g,G||1);if(G)SMPA.push(G)}
- SMPT=0;if(SMPQ.length)smpRun();else pxDirty();smpProg()},40)}
+ await smkLade(SMPQ.slice(0,64));   // schon früher gerechnete Modelle vom Gerät holen (04b)
+ const t0=performance.now();while(SMPQ.length&&(SMPQ[0].k0||!SMKON)&&performance.now()-t0<100){const q=SMPQ.shift(),g=q.g;SMPWD+=q.w||0;if(q.c){smcMake(q);continue}let G=null;try{G=smkMake(g,q.s)}catch(e){console.warn('Vereinfachen:',e)}SMP.set(g,G||1);if(G)SMPA.push(G)}
+ SMPT=0;if(SMPQ.length)smpRun();else{leiOpt(false);pxDirty()}smpProg()},40)}
 /* Grobe Stufen für gebündelte Stücke, die auf dem Bildschirm klein sind: 3 % und 10 % der Modellgröße (nachgemessen wie oben), dazu ein
  einfacher Quader für alles unter 3 Pixel. Gezeichnet werden sie nur, wenn die Abweichung unter 1 Pixel bleibt (pxLod). */
 const SMC_LIM=[.03,.1],triOf=g=>(g.index?g.index.count:g.attributes.position?g.attributes.position.count:0)/3;
 function smcGet(o,n,g,G){if(!SMPON||!smpOk(o,g)||SMP.get(g)===undefined)return null;const e=SMC.get(g);if(e)return e;const t=triOf(G);if(t<40||t*n<4000)return null;
  if(!SMPQ.some(q=>q.c===g)){SMPQ.push({g:G,c:g,s:o.matrixWorld.getMaxScaleOnAxis()||1,w:t*.7});SMPW+=t*.7;smpRun()}return null}
-function smcMake(q){const L=[];let last=triOf(q.g);for(const lim of SMC_LIM){let G=null;try{G=smpMake(q.g,q.s,lim)}catch(e){console.warn('Grobe Stufe:',e)}if(G&&triOf(G)<last*.7){last=triOf(G);G.userData.dev+=q.g.userData.dev||0;G.userData.src=q.c;L.push(G);SMCA.push(G)}}
+function smcMake(q){const L=[];let last=triOf(q.g);for(const lim of SMC_LIM){let G=null;try{G=smkMake(q.g,q.s,lim)}catch(e){console.warn('Grobe Stufe:',e)}if(G&&triOf(G)<last*.7){last=triOf(G);G.userData.dev+=q.g.userData.dev||0;G.userData.src=q.c;L.push(G);SMCA.push(G)}}
  const g=q.c;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox,s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),B=new THREE.BoxGeometry(s.x,s.y,s.z);B.translate(c.x,c.y,c.z);SMCA.push(B);SMC.set(g,{L,B})}
 function smpMake(g,sc,lim){const P=g.attributes.position,nv=P.count,ix=g.index,ni=ix?ix.count:nv;if(ni%3)return null;
  // Punkte an gleicher Stelle zusammenfassen – Modelle sind oft je Dreieck/Kante aufgetrennt, sonst ließe sich nichts vereinfachen
@@ -197,7 +198,7 @@ function fit(all,pre){lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
  wb=worldBox(),rw=wb.isEmpty()?r:Math.max(wb.getSize(new THREE.Vector3()).length()/2,r);
  if(grid)Sc.remove(grid);
  const m=Math.max(s.x,s.y)*1.3,stp=m>200?10:m>40?5:m>12?2:1,sz=Math.max(10,Math.ceil(m/stp)*stp);
- grid=new THREE.GridHelper(sz,sz/stp,light?0x8793a3:0x3a4558,light?0xc3cad4:0x232b38);grid.userData.gp=[sz,sz/stp];grid.rotation.x=Math.PI/2;grid.position.set(c.x,c.y,Math.min(0,bb.min.z));Sc.add(grid);
+ grid=new THREE.GridHelper(sz,sz/stp,FARB().g1,FARB().g2);grid.userData.gp=[sz,sz/stp];grid.rotation.x=Math.PI/2;grid.position.set(c.x,c.y,Math.min(0,bb.min.z));Sc.add(grid);
  pendFit=!$('#view').clientWidth;resize();
  /* senkrecht nur die Höhe unterhalb der Knopfleiste nutzen (sonst verschwindet z. B. die Turmspitze hinter „Start/Vorne/…“) */
  voUpd();const vh=$('#view').clientHeight,tv=Math.tan(THREE.MathUtils.degToRad(Cam.fov/2))*(vh?Math.max(.5,1-voTop()/vh):1),th=Math.tan(THREE.MathUtils.degToRad(Cam.fov/2))*Cam.aspect,Z=new THREE.Vector3(0,0,1),
@@ -216,7 +217,7 @@ function flyTo(c,dist,ms,nd){cancelAnimationFrame(fly);const t0=performance.now(
  const step=now=>{let k=Math.min(1,Math.max(0,(now-t0)/T));k=1-Math.pow(1-k,3.2);Ctl.target.lerpVectors(a,c,k);if(q)dir.copy(dir0).applyQuaternion(qi.set(0,0,0,1).slerp(q,k));Cam.position.copy(Ctl.target).addScaledVector(dir,d0+(d1-d0)*k);Cam.lookAt(Ctl.target);Ctl.update();dirty=true;if(k<1)pxMove();else pxMovT=0;if(k<1)fly=requestAnimationFrame(step)};
  fly=requestAnimationFrame(step)}
 /* Drehpunkt: Doppeltippen auf Lampe, Traverse oder Objekt – die Ansicht dreht danach um diesen Punkt */
-function setPivot(c){flyTo(c,0,380);if(pivM)Sc.remove(pivM);pivM=new THREE.Mesh(new THREE.SphereGeometry(Math.max(Cam.position.distanceTo(c)*.012,.02),16,12),new THREE.MeshBasicMaterial({color:0xffb000,depthTest:false,transparent:true,opacity:.9}));pivM.renderOrder=99;pivM.position.copy(c);Sc.add(pivM);clearTimeout(setPivot.t);setPivot.t=setTimeout(()=>{if(pivM){Sc.remove(pivM);pivM=null;dirty=true}},1600);dirty=true;$('#pivr').hidden=false;toast('Drehpunkt gesetzt – ⟲ oben setzt ihn zurück.')}
+function setPivot(c){flyTo(c,0,380);if(pivM)Sc.remove(pivM);pivM=new THREE.Mesh(new THREE.SphereGeometry(Math.max(Cam.position.distanceTo(c)*.012,.02),16,12),new THREE.MeshBasicMaterial({color:FARB().ak,depthTest:false,transparent:true,opacity:.9}));pivM.renderOrder=99;pivM.position.copy(c);Sc.add(pivM);clearTimeout(setPivot.t);setPivot.t=setTimeout(()=>{if(pivM){Sc.remove(pivM);pivM=null;dirty=true}},1600);dirty=true;$('#pivr').hidden=false;toast('Drehpunkt gesetzt – ⟲ oben setzt ihn zurück.')}
 $('#pivr').onclick=()=>{if(!world)return;wUpd();const b=new THREE.Box3();(lastAll?[world]:fx.filter(shown).map(f=>f.g)).forEach(g=>b.expandByObject(g));if(b.isEmpty())b.setFromObject(world);cancelAnimationFrame(fly);if(pivM){Sc.remove(pivM);pivM=null}
  /* Kamera bleibt exakt stehen: der Drehpunkt wandert nur auf der Blickachse zu der Stelle, die der Mitte des Rigs am nächsten liegt */
  if(!b.isEmpty()){const d=Ctl.target.clone().sub(Cam.position).normalize(),t=Math.max(b.getCenter(new THREE.Vector3()).sub(Cam.position).dot(d),(Ctl.minDistance||0)+.5,.5);Ctl.target.copy(Cam.position).addScaledVector(d,t);Ctl.update()}$('#pivr').hidden=true;dirty=true;toast('Drehpunkt zurückgesetzt – die Kamera bleibt, wo sie ist.')};
@@ -232,8 +233,8 @@ function freeDir(c,d,g,r){try{const cur=Cam.position.clone().sub(Ctl.target).nor
 function mark3d(g,focus,zoom){if(helper){Sc.remove(helper);helper.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});helper=null}cancelAnimationFrame(mark3d.a);
  if(g){g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(g);if(b.isEmpty()){const p=new THREE.Vector3().setFromMatrixPosition(g.matrixWorld);b.set(p.clone().addScalar(-.15),p.clone().addScalar(.15))}
   const c=b.getCenter(new THREE.Vector3()),r=Math.max(b.getSize(new THREE.Vector3()).length()/2,.2);b.expandByScalar(.08);
-  helper=new THREE.Group();const fr=new THREE.Box3Helper(b,0xffb000);fr.material.depthTest=false;fr.material.transparent=true;fr.renderOrder=98;
-  const s=b.getSize(new THREE.Vector3()),bx=new THREE.Mesh(new THREE.BoxGeometry(s.x,s.y,s.z),new THREE.MeshBasicMaterial({color:0xffb000,transparent:true,opacity:.16,depthWrite:false}));bx.position.copy(c);bx.renderOrder=97;helper.add(bx,fr);Sc.add(helper);
+  helper=new THREE.Group();const fr=new THREE.Box3Helper(b,FARB().ak);fr.material.depthTest=false;fr.material.transparent=true;fr.renderOrder=98;
+  const s=b.getSize(new THREE.Vector3()),bx=new THREE.Mesh(new THREE.BoxGeometry(s.x,s.y,s.z),new THREE.MeshBasicMaterial({color:FARB().ak,transparent:true,opacity:.16,depthWrite:false}));bx.position.copy(c);bx.renderOrder=97;helper.add(bx,fr);Sc.add(helper);
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){const t0=performance.now(),an=now=>{const k=Math.min(1,(now-t0)/700);bx.material.opacity=.16+.34*(1-k)*(1-k);bx.scale.setScalar(1+.12*(1-k)*(1-k));dirty=true;if(k<1)mark3d.a=requestAnimationFrame(an)};mark3d.a=requestAnimationFrame(an)}
   if(focus){const dz=Math.max(r*6.5/Math.min(1,Cam.aspect||1),3,(Ctl.minDistance||0)*1.5),cur=Cam.position.distanceTo(Ctl.target);let d=0,ms=420;
    if(zoom===true){d=dz;ms=750}else if(zoom==='nav'){d=cur>dz*1.8||cur<dz*.4?dz:cur;ms=cur>dz*1.8?750:520}

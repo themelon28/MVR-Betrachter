@@ -14,5 +14,5 @@ function sysBar(){const b=$('#sysb');b.hidden=!sysMulti();if(b.hidden){b.innerHT
 /* in ein System springen: alle Ansichten zeigen nur noch dieses, im 3D bleiben die anderen Lampen grau stehen und das Bild fährt hin */
 function setSys(s,bleib){if(!sysMulti()||s===SYSA)return;SYSA=s;sysBar();if(!$('#dmxd').hidden&&s&&!String(dxU).startsWith(s+'|'))$('#dmxd').hidden=true;sysGrau();applyFilter(!bleib);refreshDmx()}
 let SYSM=null;
-function sysGrau(){pxDirty();SYSM=SYSM||new THREE.MeshStandardMaterial({color:0x4a525e,roughness:.8,metalness:.1});fx.forEach(f=>{const g=!sysOn(f);if(!!f.grau===g)return;f.grau=g;f.g.traverse(m=>{if(!m.isMesh)return;if(g){m.userData.mo=m.material;m.material=SYSM}else if(m.userData.mo){m.material=m.userData.mo;delete m.userData.mo}})})}
+function sysGrau(){tzEnd();/* „Traversen korrigieren“ tauscht dieselben Materialien */pxDirty();SYSM=SYSM||new THREE.MeshStandardMaterial({color:0x4a525e,roughness:.8,metalness:.1});fx.forEach(f=>{const g=!sysOn(f);if(!!f.grau===g)return;f.grau=g;f.g.traverse(m=>{if(!m.isMesh)return;if(g){m.userData.mo=m.material;m.material=SYSM}else if(m.userData.mo){m.material=m.userData.mo;delete m.userData.mo}})})}
 $('#sysb').onclick=e=>{const b=e.target.closest('[data-sy]');if(b)setSys(b.dataset.sy)};

@@ -19,7 +19,8 @@ const nkey=f=>(f.uuid||'').toLowerCase(),note=f=>NOTES[nkey(f)]||'';
 /* Plugbox je Lampe (Import „Patch by FX“, 14b-plugbox.js): {b: Plugbox, s: Steckplatz}, angezeigt als „b.s“. Schlüssel = UUID, ohne UUID Dateiname + FID */
 let PLUGS={};try{PLUGS=JSON.parse(localStorage.getItem('mvr-plug')||'{}')||{}}catch(e){}
 const plugKey=f=>nkey(f)||(fileName||'')+'|'+(f.fid||f.name),plugTxt=p=>p?[p.b,p.s].filter(Boolean).join('.'):'',plug=f=>plugTxt(PLUGS[plugKey(f)]),plugBox=f=>(PLUGS[plugKey(f)]||{}).b||'',plugAny=()=>fx.some(f=>plug(f));
-function plugSave(){try{localStorage.setItem('mvr-plug',JSON.stringify(PLUGS));return true}catch(e){return false}}
+/* Plugboxen und DMX-Cats aus Vectorworks (14e-anschluesse.js) */let ANS=[];
+function plugSave(){if(typeof ansFrisch==='function')ansFrisch();try{localStorage.setItem('mvr-plug',JSON.stringify(PLUGS));return true}catch(e){return false}}
 /* neue Angabe „plug“ in gespeicherte Feldlisten von vor 3.17 einsetzen: eingeschaltet, hinter after. Wer sie später ausschaltet, behält das. */
 function plugMig(q,after){if(q&&Array.isArray(q.ord)&&Array.isArray(q.on)&&!q.ord.includes('plug')){const k=q.ord.indexOf(after);q.ord.splice(k<0?q.ord.length:k+1,0,'plug');q.on.push('plug')}return q}
 function setNote(f,t){const k=nkey(f);if(!k)return;t=(t||'').trim();if(t)NOTES[k]=t;else delete NOTES[k];try{localStorage.setItem('mvr-notes',JSON.stringify(NOTES))}catch(e){}}
@@ -33,15 +34,33 @@ const isOpen=el=>!el.hidden&&!el.classList.contains('out');
 /* PC = Maus und kein App-Gerät; dort sind manche Voreinstellungen anders (Legende offen, Reiter „Traversen“ an). Gemerkte Einstellungen gehen immer vor. */
 const PC=!window.AndroidBridge&&matchMedia('(pointer:fine) and (hover:hover)').matches;
 let lblOn=false,LB=[],hlOn=true,lgOpen=PC,pMore=false,clashN=0,onlyClash=false,undoS=[];try{lblOn=localStorage.getItem('mvr-fid')==='1';hlOn=localStorage.getItem('mvr-hl')!=='0';const g=localStorage.getItem('mvr-lg');if(g)lgOpen=g!=='0'}catch(e){}
+/* Zwei Designs (ab 3.29): DESB = neues „Industrial / Safety Orange“ (css/design-b.css, Klasse db am body), sonst das bisherige Gelb/Blaugrau.
+   Farben, die nicht aus der CSS kommen (3D), stehen in FARB(). „Helles Design“ ist davon unabhängig. */
+let DESB=document.body.classList.contains('db');
+const FARB=()=>DESB?(light?{bg:0xe4e6e7,g1:0x868d92,g2:0xc3c8cb,ak:0xF07828,kopf:'#F6F7F7'}:{bg:0x17191b,g1:0x525a61,g2:0x292d31,ak:0xF07828,kopf:'#25292C'}):(light?{bg:0xe4e8ee,g1:0x8793a3,g2:0xc3cad4,ak:0xffb000,kopf:'#eef1f5'}:{bg:0x0a0d12,g1:0x3a4558,g2:0x232b38,ak:0xffb000,kopf:'#0f1319'});
+const STKF=()=>DESB?['#9aa2a8','#d3d8db']:['#ffb547','#7fd3ff'];   // Stückelung im 3D und in den Balken (Ausdrucke unverändert)
+/* Orange ist im neuen Design die Farbe der Auswahl: automatische Lampentyp-Farben weichen dort auf Gelb aus. Gedruckt wird immer die ursprüngliche Farbe (phue in 05). */
+const dhue=h=>DESB&&h>=8&&h<=46?Math.round(50+(h-8)/38*10):h;
+function leiste(){try{const A=window.AndroidBridge;if(A&&typeof A.leiste==='function')A.leiste(DESB?'#17191B':'#0F1319')}catch(e){}}
+function setDesign(b,save){b=!!b;if(save)try{localStorage.setItem('mvr-design',b?'b':'a')}catch(e){}if(b===DESB){mRef();return}
+ const alt=new Map([...TC].map(([k,h])=>[tcol(k),h]));DESB=b;document.body.classList.toggle('db',b);
+ /* Lampentyp-Farben an Ort und Stelle umfärben – Modelle, Auswahl und Kamera bleiben */
+ const neu=new Map([...alt].map(([c,h])=>[c,'hsl('+dhue(h)+',75%,58%)']));for(const[k,m]of[...TM]){const p=k.indexOf('hsl('),c=p<0?'':k.slice(p),n=neu.get(c);if(!n||n===c)continue;if(m.color)m.color.set(n);TM.delete(k);TM.set(k.slice(0,p)+n,m)}
+ fx.forEach(f=>{f.col=tcol(f.type||f.spec||'?')});if(TZ)TZ.T.color.set(FARB().ak);
+ setTheme(light);leiste();pxDirty();if(stkOn)try{stkBuild()}catch(e){}if(fx.length){renderTable();mkLabels();if(helper&&sel!=null&&fx[sel])mark3d(fx[sel].g);if(ANSEL)ansHell(ANSEL);detRefresh();if(!$('#det3').hidden&&sel!=null)panel(sel);updNav()}
+ if(MS.pts.length)measDraw();sortBar();layout();segAll();dirty=true}
+/* Umschalter neu ausmessen, sobald die Schrift geladen ist */
+function segAll(){['#tabs','#rseg','#sbs','#ptabs'].forEach(q=>{const c=$(q);if(c)seg(c)})}
+try{document.fonts.addEventListener('loadingdone',()=>segAll())}catch(e){}
 function setTheme(l,save){light=!!l;document.body.classList.toggle('light',light);if(typeof mRef==='function')mRef();
- const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=light?'#eef1f5':'#0f1319';
- if(Sc){Sc.background.set(light?0xe4e8ee:0x0a0d12);if(grid&&grid.userData.gp){const g=new THREE.GridHelper(grid.userData.gp[0],grid.userData.gp[1],light?0x8793a3:0x3a4558,light?0xc3cad4:0x232b38);g.rotation.copy(grid.rotation);g.position.copy(grid.position);g.userData.gp=grid.userData.gp;Sc.remove(grid);grid=g;Sc.add(g)}dirty=true}
+ const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=FARB().kopf;
+ if(Sc){Sc.background.set(FARB().bg);if(grid&&grid.userData.gp){const g=new THREE.GridHelper(grid.userData.gp[0],grid.userData.gp[1],FARB().g1,FARB().g2);g.rotation.copy(grid.rotation);g.position.copy(grid.position);g.userData.gp=grid.userData.gp;Sc.remove(grid);grid=g;Sc.add(g)}dirty=true}
  if(typeof refreshDmx==='function'&&fx&&fx.length)try{refreshDmx()}catch(e){}
  if(save)try{localStorage.setItem('mvr-theme',light?'light':'dark')}catch(e){}}
 try{light=localStorage.getItem('mvr-theme')==='light'}catch(e){}document.body.classList.toggle('light',light);
 function init3d(groups,onPick,onMiss,onLong,onDouble,onAny){
  const cv=$('#c');R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.outputColorSpace=THREE.LinearSRGBColorSpace;  /* wie r128: ohne sRGB-Umrechnung */R.setPixelRatio(Math.min(devicePixelRatio||1,2));
- Sc=new THREE.Scene();Sc.background=new THREE.Color(light?0xe4e8ee:0x0a0d12);
+ Sc=new THREE.Scene();Sc.background=new THREE.Color(FARB().bg);
  Cam=new THREE.PerspectiveCamera(45,1,.1,500);Cam.up.set(0,0,1);Cam.position.set(8,-10,6);
  Sc.add(new THREE.HemisphereLight(0xffffff,0x445566,Math.PI));const dl=new THREE.DirectionalLight(0xffffff,.9*Math.PI);  /* × π: seit r155 physikalische Lichteinheiten, so hell wie mit r128 */dl.position.set(4,-6,10);Sc.add(dl);
  Ctl=new THREE.OrbitControls(Cam,cv);Ctl.addEventListener('change',()=>dirty=true);
@@ -55,10 +74,10 @@ function init3d(groups,onPick,onMiss,onLong,onDouble,onAny){
  cv.addEventListener('pointerup',e=>{clearTimeout(lt);const p=pd;pd=null;if(!p||Math.hypot(e.clientX-p.x,e.clientY-p.y)>8||e.timeStamp-p.t>600)return;/* Eingabezeit statt Uhr: hängt das Bild gerade, zählt ein kurzer Tipp trotzdem */
   if(onAny&&onAny(()=>{const h=hitAny(e.clientX,e.clientY);if(h)return h.point.clone();const q=new THREE.Vector3();return rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-(grid?grid.position.z:0)),q)?q:null},()=>hitAny(e.clientX,e.clientY)))return;
   const now=Date.now();if(onDouble&&tap&&now-tap.t<380&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<30){tap=null;onDouble(hitAny(e.clientX,e.clientY));return}tap={x:e.clientX,y:e.clientY,t:now};
-  const i=pickAt(e.clientX,e.clientY);if(i==null){if(onMiss)onMiss();return}onPick(i)});
+  const i=pickAt(e.clientX,e.clientY),an=ansPick(e.clientX,e.clientY,i);if(an){ansSel(an,'3d');return}if(i==null){if(onMiss)onMiss();return}onPick(i)});
  new ResizeObserver(resize).observe($('#view'));resize();new ResizeObserver(()=>{$('#view').style.setProperty('--camh',$('#cams').offsetHeight+'px')}).observe($('#cams'));
  Ctl.addEventListener('change',()=>zmChange());Ctl.addEventListener('start',pxLow);Ctl.addEventListener('end',pxHigh);
- (function loop(){requestAnimationFrame(loop);if(VO.c!==VO.t)voApply();if(pxRed&&!pxMoving())dirty=true;pxLoop();if(dirty){dirty=false;if(stkOn&&(!STKG||STKG.userData.v!==WU.v||STKG.userData.T!==TRS))try{stkBuild()}catch(e){}pxDraw();updLabels();stkLbl();refLbl()}})()}   // nächstes Bild zuerst anmelden: ein Fehler hält die Schleife nicht an
+ (function loop(){requestAnimationFrame(loop);if(VO.c!==VO.t)voApply();if(pxRed&&!pxMoving())dirty=true;pxLoop();leiBild(dirty);if(dirty){dirty=false;ansBild();if(stkOn&&(!STKG||STKG.userData.v!==WU.v||STKG.userData.T!==TRS))try{stkBuild()}catch(e){}pxDraw();updLabels();stkLbl();refLbl();ansLbl()}})()}   // nächstes Bild zuerst anmelden: ein Fehler hält die Schleife nicht an
 function resize(){const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;R.setSize(w,h,false);Cam.aspect=w/h;Cam.updateProjectionMatrix();voApply(true);pxDraw();dirty=true;try{placeMbar()}catch(e){}voUpd()}
 /* Bildmitte über dem Lampen-Pop-up: verdeckt das Pop-up unten die ganze Breite, wird das Bild um die halbe verdeckte Höhe nach oben verschoben
    (Kamera-Ausschnitt, die Kamera selbst bleibt stehen). So steht die gewählte Lampe in der Mitte der freien Fläche. Antippen/Messen rechnen mit
@@ -66,7 +85,7 @@ function resize(){const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)
 let VO={c:0,t:0};
 /* oben verdeckt die Knopfleiste (Start/Vorne/…) einen Streifen – auch der wird abgezogen (Mitte rückt um die halbe Höhe nach unten) */
 function voTop(){const c=$('#cams');return c&&c.offsetHeight?c.offsetTop+c.offsetHeight+4:0}
-function voUpd(){const v=$('#view'),d=$('#det3');let bot=0;if(v&&d&&!d.hidden&&v.clientHeight){const a=v.getBoundingClientRect(),b=d.getBoundingClientRect();if(b.width>a.width*.6&&b.top<a.bottom)bot=Math.max(0,Math.min(a.height*.7,a.bottom-b.top))}
+function voUpd(){const v=$('#view'),d=$('#det3');let bot=0;if(v&&d&&!d.hidden&&v.clientHeight){const h=v.clientHeight,b=d.offsetTop;if(d.offsetWidth>v.clientWidth*.6&&b<h)bot=Math.max(0,Math.min(h*.7,h-b))}
  const t=Math.round((bot-voTop())/2);if(t!==VO.t){VO.t=t;dirty=true;if(!bot||matchMedia('(prefers-reduced-motion:reduce)').matches){VO.c=t;voApply(true)}}}
 function voApply(now){if(!Cam)return;const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;if(!now){const d=VO.t-VO.c;VO.c=Math.abs(d)<.6?VO.t:VO.c+d*.18}
  if(VO.c)Cam.setViewOffset(w,h,0,VO.c,w,h);else if(Cam.view)Cam.clearViewOffset();dirty=true}

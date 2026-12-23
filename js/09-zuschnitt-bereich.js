@@ -5,13 +5,15 @@
 'use strict';
 /* ===== MVR zuschneiden: neue MVR nur mit den gewählten Lampen (und optional der Szene der sichtbaren Layer) ===== */
 function cropBytes(ids,keepGeo,area,ex){ex=ex||{};const kT=keepGeo===true||!!(keepGeo&&keepGeo.truss),kS=keepGeo===true||!!(keepGeo&&keepGeo.scene),isTr=el=>el.hasAttribute('data-t')?el.getAttribute('data-t')==='1':el.tagName==='Truss'||TRX.test(el.getAttribute('name')||''),trEls=[];world.traverse(o=>{const e=o.userData.el;if(!e||o.userData.fid!==undefined)return;if(o.userData.tr||o.userData.trA){trEls.push(e);e.setAttribute('data-t',o.userData.tr?'1':'0')}});writeEdits();const all=fx.filter(f=>f.el),keep=new Set(ids.map(i=>fx[i]));all.forEach(f=>{f.el.setAttribute('data-f','1');if(keep.has(f))f.el.setAttribute('data-k','1')});if(area)area.forEach(e=>e.setAttribute('data-g','1'));const XE=IMPSKIP.concat(ex.excl?[...ex.excl]:[]);XE.forEach(e=>e.setAttribute('data-x','1'));if(ex.clips)ex.clips.forEach((v,e)=>e.setAttribute('data-c',v.file));
- let doc;try{doc=mvrDoc.cloneNode(true);if(ex.user)ex.user(doc)}finally{all.forEach(f=>{f.el.removeAttribute('data-f');f.el.removeAttribute('data-k')});if(area)area.forEach(e=>e.removeAttribute('data-g'));XE.forEach(e=>e.removeAttribute('data-x'));if(ex.clips)ex.clips.forEach((v,e)=>e.removeAttribute('data-c'));trEls.forEach(e=>e.removeAttribute('data-t'))}
+ let doc;try{doc=mvrDoc.cloneNode(true);const U=ex.user||(udFind(mvrDoc)?udWrite:null);if(U)U(doc)}finally{all.forEach(f=>{f.el.removeAttribute('data-f');f.el.removeAttribute('data-k')});if(area)area.forEach(e=>e.removeAttribute('data-g'));XE.forEach(e=>e.removeAttribute('data-x'));if(ex.clips)ex.clips.forEach((v,e)=>e.removeAttribute('data-c'));trEls.forEach(e=>e.removeAttribute('data-t'))}
  let nf=0,ng=0,nt=0;const OBJ=/^(SceneObject|FocusPoint|Fixture|Support|Truss|VideoScreen|Projector)$/;
+ /* nicht gewähltes Objekt, in dem Gewähltes steckt: nur seine Lage bleibt (als Gruppe), es selbst verschwindet */
+ const gruppe=el=>{const g=doc.createElement('GroupObject');['name','uuid'].forEach(a=>{if(el.hasAttribute(a))g.setAttribute(a,el.getAttribute(a))});['Matrix','Classing','ChildList'].forEach(t=>{const k=kid(el,t);if(k)g.appendChild(k)});el.replaceWith(g)};
  const prune=(list,geo)=>{if(!list)return 0;let n=0;for(const el of[...list.children]){const t=el.tagName;
    if(t==='GroupObject'){const c=prune(kid(el,'ChildList'),geo);if(c)n+=c;else el.remove();continue}
    if(!OBJ.test(t))continue;const inner=prune(kid(el,'ChildList'),geo);
-   if(el.hasAttribute('data-f')){if(el.hasAttribute('data-k')){nf++;n++}else if(inner){n+=inner}else el.remove()}
-   else if(geo&&(isTr(el)?kT:kS)&&(!area||el.hasAttribute('data-g'))&&!el.hasAttribute('data-x')){isTr(el)?nt++:ng++;n++}else if(inner)n+=inner;else el.remove()}return n};
+   if(el.hasAttribute('data-f')){if(el.hasAttribute('data-k')){nf++;n++}else if(inner){n+=inner;gruppe(el)}else el.remove()}
+   else if(geo&&(isTr(el)?kT:kS)&&(!area||el.hasAttribute('data-g'))&&!el.hasAttribute('data-x')){isTr(el)?nt++:ng++;n++}else if(inner){n+=inner;gruppe(el)}else el.remove()}return n};
  for(const ly of[...doc.querySelectorAll('Scene > Layers > Layer')]){const nm=ly.getAttribute('name')||'(ohne Name)';if(!prune(kid(ly,'ChildList'),(kT||kS)&&(ex.alle||!FL.lay.has(nm))))ly.remove()}
  doc.querySelectorAll('[data-f]').forEach(e=>{e.removeAttribute('data-f');e.removeAttribute('data-k')});doc.querySelectorAll('[data-g]').forEach(e=>e.removeAttribute('data-g'));doc.querySelectorAll('[data-x]').forEach(e=>e.removeAttribute('data-x'));doc.querySelectorAll('[data-t]').forEach(e=>e.removeAttribute('data-t'));
  /* beschnittene Objekte: ihre Geometrie durch das neue, zugeschnittene Modell ersetzen */
@@ -65,8 +67,8 @@ async function doCrop(toProj){try{const ar=cropArea,mode=document.querySelector(
   const ex={excl:new Set(cropObjs.filter(c=>!c.on).map(c=>c.el)),clips:null},opt={truss:$('#crtr').checked||$('#crtr').indeterminate,scene:$('#crsc').checked||$('#crsc').indeterminate};
   if(ar&&ar.rect&&$('#crclip').checked){status('Beschneide Objekte …',40);await sleep();wUpd();const P=ar.planes,inv=new THREE.Matrix4();ex.clips=new Map();
    for(const c of cropObjs){if(!c.on||!(c.tr?opt.truss:opt.scene))continue;const tri=clipObj(c.o,P);if(!tri.length){ex.excl.add(c.el);continue}inv.copy(c.o.matrixWorld).invert();ex.clips.set(c.el,{file:'clip_'+uid()+'.glb',bytes:makeGlb(tri,inv)})}}
-  const r=cropBytes(ids,opt,ar?ar.geo:null,ex),name=safeName(nm)+'.mvr',info=r.nf+' Lampen, '+r.nt+' Traversen, '+r.ng+' Szenen-Objekte'+(r.nc?' ('+r.nc+' beschnitten)':'')+', '+r.layers+' Layer, '+(r.bytes.length/1048576).toFixed(1)+' MB';
-  if(toProj&&curFile){await fAdd(await projFor(),name,r.bytes.buffer);toast('Ausschnitt „'+name+'“ liegt im Projekt ('+info+').')}else{await saveBlob(new Blob([r.bytes],{type:'application/octet-stream'}),name);toast('Ausschnitt „'+name+'“ gespeichert ('+info+').')}
+  const zp=toProj&&curFile?await projFor():null,r=cropBytes(ids,opt,ar?ar.geo:null,ex),name=await freiName(safeName(nm)+'.mvr',zp),info=r.nf+' Lampen, '+r.nt+' Traversen, '+r.ng+' Szenen-Objekte'+(r.nc?' ('+r.nc+' beschnitten)':'')+', '+r.layers+' Layer, '+(r.bytes.length/1048576).toFixed(1)+' MB';if(name!==fileName)merkMit(name);
+  if(zp){await fAdd(zp,name,r.bytes.buffer);toast('Ausschnitt „'+name+'“ liegt im Projekt ('+info+').')}else{await saveBlob(new Blob([r.bytes],{type:'application/octet-stream'}),name);toast('Ausschnitt „'+name+'“ gespeichert ('+info+').')}
   $('#crd').hidden=true;if(ar)areaEnd()}catch(e){$('#crh').textContent='Zuschneiden fehlgeschlagen: '+(e.message||e)}}
 $('#mcrop').onclick=$('#flcrop').onclick=openCrop;$('#crx').onclick=()=>{$('#crd').hidden=true};$('#crproj').onclick=()=>doCrop(true);$('#crfile').onclick=()=>doCrop(false);
 /* ===== Bereich ausschneiden: Rechteck im 3D-Bild aufziehen, anpassen, Vorschau ansehen, dann bestätigen ===== */

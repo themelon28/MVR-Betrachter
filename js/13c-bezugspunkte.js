@@ -3,13 +3,13 @@
 // verwenden (Funktionen späterer Dateien gibt es dann noch nicht). Innerhalb von Funktionen/Ereignissen ist alles erreichbar.
 // Bezugspunkte der Traversen: eintippen (Traversen-Fenster und Liste) und im 3D anzeigen
 'use strict';
-/* Enden nach ihrer Lage benennen (Draufsicht: oben = hinten), schräge Traversen mit beidem */
-function trEnds(g){if(g.vert)return['unten','oben'];if(Math.abs(g.d.x)>.26&&Math.abs(g.d.y)>.26){const p=g.o0,q=g.o0.clone().addScaledVector(g.d,g.len),n=(a,b)=>(a.y>b.y?'hinten':'vorne')+' '+(a.x<b.x?'links':'rechts');return[n(p,q),n(q,p)]}return g.quer?['links','rechts']:['hinten','vorne']}
+/* Enden nach ihrer Lage zur Bühne benennen (13d), schräge Traversen mit beidem */
+const trEnds=g=>stgEnds(g,true);
 /* Zeile mit Textfeld „2,50 m ab Ende links“ und Knöpfen für beide Enden und die Mitte */
 const refRow=g=>{const e=trEnds(g);return'<div class="rfr"><input class="rfi" type="text" inputmode="decimal" autocomplete="off" maxlength="8" value="'+m2(g.ref)+'" aria-label="Bezugspunkt in Metern"><span>m ab Ende '+e[0]+'</span></div><div class="rfb"><button class="btn ghost" type="button" data-rf="0">Ende '+e[0]+'</button><button class="btn ghost" type="button" data-rf="'+(g.len/2)+'">Mitte</button><button class="btn ghost" type="button" data-rf="'+g.len+'">Ende '+e[1]+'</button></div>'};
 /* Eingabe → Meter (Komma oder Punkt), auf die Traverse begrenzt; null = keine Zahl */
 function refVal(s,len){s=String(s).trim().replace(',','.');if(!/^\d*\.?\d+$|^\d+\.$/.test(s))return null;return Math.min(len,parseFloat(s))}
-function refApply(){TRS=null;FLY=null;dirty=true}
+function refApply(){TRS=null;FLY=null;ansNeu();dirty=true}
 /* Bezug einer Traverse bearbeiten: Umschalter „Anfang | Motor“, darunter Meterfeld oder Motorauswahl. v = Zahl oder {m,s} (siehe refSet).
    set(v) bei jeder gültigen Änderung; live = schon beim Tippen. */
 function refEdit(box,g,v,set,live){const mo=!!v&&typeof v==='object',cur=mo?g.mot.find(m=>m.id===v.m):null,e=trEnds(g),num=mo?0:Math.max(0,Math.min(g.len,+(v||0)));
@@ -29,7 +29,7 @@ function refBox(){const b=$('#trrf'),g=TV&&TV.g;if(!b)return;b.hidden=!g||g.vert
 function refPlan(box,G,D,pick){const W=()=>box.clientWidth||300,H=()=>box.clientHeight||240,all=trs().G.filter(g=>!g.vert&&g.pcs.length),X=[],Y=[];G.forEach(g=>[0,g.len].forEach(t=>{X.push(g.o0.x+g.d.x*t);Y.push(g.o0.y+g.d.y*t)}));
  const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),V={k:1,x:(x0+x1)/2,y:(y0+y1)/2},fit=()=>{V.k=Math.min((W()-70)/Math.max(x1-x0,1),(H()-60)/Math.max(y1-y0,1));V.x=(x0+x1)/2;V.y=(y0+y1)/2},sx=x=>W()/2+(x-V.x)*V.k,sy=y=>H()/2-(y-V.y)*V.k,set=new Set(G),T=trs();let hit=[],raf=0;
  const at=(g,t)=>[sx(g.o0.x+g.d.x*t),sy(g.o0.y+g.d.y*t)],f1=v=>v.toFixed(1),mk=(cl,a)=>'<'+cl+' '+a+'/>';
- const draw=()=>{raf=0;hit=[];let h='',top='';all.forEach(g=>{const[a,b]=at(g,0),[c,d]=at(g,g.len),on=set.has(g);h+=mk('line','x1="'+f1(a)+'" y1="'+f1(b)+'" x2="'+f1(c)+'" y2="'+f1(d)+'" class="'+(on?'tr':'to')+'"');if(!on)return;
+ const draw=()=>{raf=0;hit=[];let h='',top='';const st=trs().st;st.A.forEach((a,i)=>a.q.forEach(q=>{h+=mk('polygon','points="'+q.P.map(p=>f1(sx(p[0]))+','+f1(sy(p[1]))).join(' ')+'" class="'+(i||!st.found?'po':'bu')+'"')}));if(st.c)top+='<text x="'+f1(sx(st.c[0]))+'" y="'+f1(sy(st.c[1])+4)+'" class="bt">Bühne</text>';all.forEach(g=>{const[a,b]=at(g,0),[c,d]=at(g,g.len),on=set.has(g);h+=mk('line','x1="'+f1(a)+'" y1="'+f1(b)+'" x2="'+f1(c)+'" y2="'+f1(d)+'" class="'+(on?'tr':'to')+'"');if(!on)return;
    const nx=-(d-b),ny=c-a,nl=Math.hypot(nx,ny)||1;g.lamps.forEach(f=>{const r=T.of.get(f.i),[p,q]=at(g,r.s+g.ref);h+=mk('line','x1="'+f1(p-nx/nl*6)+'" y1="'+f1(q-ny/nl*6)+'" x2="'+f1(p+nx/nl*6)+'" y2="'+f1(q+ny/nl*6)+'" stroke="'+esc(f.col)+'" class="la"')});
    const v=D.get(g.sig),mo=!!v&&typeof v==='object',cur=mo?g.mot.find(m=>m.id===v.m):null,s0=mo?(cur?cur.s:+v.s):+(v||0);
    hit.push({x:a,y:b,g,v:0});h+=mk('rect','x="'+f1(a-5)+'" y="'+f1(b-5)+'" width="10" height="10" class="an"');
@@ -51,10 +51,10 @@ function trefDlg(){const T=trs(),G=T.ord.map(k=>T.G[k]).filter(g=>!g.vert),fix='
  openList('Bezugspunkte der Traversen','<p>Ab hier zählen die Abstände der Lampen (0 m). Davor stehen Minuswerte, dahinter Pluswerte. Gilt für Patch, 3D, Hängeplan und Etiketten.</p>'
   +'<div id="rfp"></div><p class="tm">'+(nm?'Motor (Punkt) oder Anfang (Viereck) antippen. Gelb = 0 m. Zwei Finger: zoomen.':IMPSKIP.some(isMot)?'Die Motoren dieser Datei wurden beim Import weggelassen. Menü „Datei“ → „Import-Auswahl ändern …“ lädt sie.':'In dieser Datei wurden keine Motoren an den Traversen gefunden.')+'</p>'
   +(nm?'<div class="rfb"><button class="btn ghost" type="button" id="rfam">Alle auf ersten Motor</button><button class="btn ghost" type="button" id="rfaa">Alle auf Anfang</button></div>'+(om.length?'<p class="tm">Ohne Motor: '+esc(om.map(g=>g.label).join(', '))+'</p>':''):'')
-  +G.map(g=>'<div class="rfg" data-sig="'+g.sig+'"><b>'+esc(g.label)+'</b> <small>'+m2(g.len)+' m lang'+(g.mot.length?' · '+g.mot.length+' Motor'+(g.mot.length>1?'en':''):'')+'</small><div class="rfe"></div></div>').join('')
+  +'<div id="stgb">'+stgRow()+'</div>'+G.map(g=>'<div class="rfg" data-sig="'+g.sig+'"><b>'+esc(g.label)+'</b> <small>'+m2(g.len)+' m lang'+(g.mot.length?' · '+g.mot.length+' Motor'+(g.mot.length>1?'en':''):'')+'</small><div class="rfe"></div></div>').join('')
   +'<div class="r"><span><b>Toleranz Lampe ↔ Traverse: <em id="ttv">'+Math.round(ttol()*100)+' cm</em></b><br><small>So weit darf eine Lampe von der Traverse entfernt sein und wird ihr trotzdem zugeordnet (Standard 30 cm).</small><br><input id="tts" class="sl" type="range" min="0" max="60" step="5" value="'+Math.round(ttol()*100)+'" style="width:100%"></span><button class="btn ghost" id="ttr" type="button">30 cm</button></div>'+fix,'Übernehmen');go();for(let e=$('#cfb');e&&e.id!=='cfd';e=e.parentNode)e.scrollTop=0;
  const row=g=>$('#cfb').querySelector('.rfg[data-sig="'+g.sig+'"]'),ed=g=>refEdit(row(g).querySelector('.rfe'),g,D.get(g.sig),v=>{D.set(g.sig,v);pl.draw()}),
-  pl=refPlan($('#rfp'),G,D,(g,v)=>{D.set(g.sig,v);ed(g);pl.draw();const r=row(g);r.scrollIntoView({block:'nearest',behavior:'smooth'});r.classList.remove('rfh');void r.offsetWidth;r.classList.add('rfh')});trefDlg.pl=pl;G.forEach(ed);
+  pl=refPlan($('#rfp'),G,D,(g,v)=>{D.set(g.sig,v);ed(g);pl.draw();const r=row(g);r.scrollIntoView({block:'nearest',behavior:'smooth'});r.classList.remove('rfh');void r.offsetWidth;r.classList.add('rfh')});trefDlg.pl=pl;G.forEach(ed);$('#stgb').onchange=e=>{if(e.target.id!=='stgs')return;stgSet(e.target.value);refApply();$('#stgb').innerHTML=stgRow();G.forEach(ed);pl.draw();renderTable();detRefresh()};
  if(nm){$('#rfam').onclick=()=>{G.forEach(g=>{if(g.mot.length){D.set(g.sig,{m:g.mot[0].id,s:+g.mot[0].s.toFixed(3)});ed(g)}});pl.draw()};$('#rfaa').onclick=()=>{G.forEach(g=>{D.set(g.sig,0);ed(g)});pl.draw()}}
  const ts=$('#tts'),tv=$('#ttv'),apply=v=>{try{localStorage.setItem('mvr-ttol',String(v/100))}catch(e){}refApply();slFill(ts);const T2=trs();tv.textContent=v+' cm · '+fx.filter(f=>T2.of.get(f.i).g>=0).length+' von '+fx.length+' Lampen an Traversen'};
  slFill(ts);ts.oninput=()=>{tv.textContent=ts.value+' cm'};ts.onchange=()=>{apply(+ts.value);renderTable()};$('#ttr').onclick=()=>{ts.value=30;apply(30);renderTable()};

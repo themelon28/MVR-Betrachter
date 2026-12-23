@@ -13,7 +13,7 @@ let IMPQ=true,IMPSKIP=[],IMPN=null,OPN=null;   // IMPQ=false: nie fragen, alles 
 const IMPC=[['lamp','Lampen'],['truss','Traversen'],['motor','Motoren / Aufhängungen'],['video','Video (Leinwände, Projektoren)'],['scene','Szenerie'],['focus','Fokuspunkte']],IMPOBJ=/^(SceneObject|FocusPoint|Fixture|Support|Truss|VideoScreen|Projector)$/,LEER='(ohne Name)';
 /* Traverse schon an Art, Name oder Layer erkennbar? (gleiche Regel wie classify in 08; dort kommt die Form dazu) */
 const trName=(el,ly)=>el.tagName==='Truss'||TRX.test(el.getAttribute('name')||'')||/rigg|truss|travers/i.test(ly);
-function impCat(el,ly){const t=el.tagName;if(t==='Fixture'||kid(el,'Addresses'))return'lamp';if(isMot(el))return'motor';if(t==='VideoScreen'||t==='Projector')return'video';if(t==='FocusPoint')return'focus';return trName(el,ly)?'truss':'scene'}
+function impCat(el,ly){const t=el.tagName;if(t==='Fixture'||kid(el,'Addresses'))return'lamp';if(isMot(el))return'motor';if(t==='VideoScreen'||t==='Projector')return'video';if(t==='FocusPoint')return'focus';return trName(el,ly)&&!isPod(el)?'truss':'scene'}
 const impTyp=(el,c,K)=>{if(c==='lamp'){const s=txt(el,'GDTFSpec');return(s.split('@')[1]||s).replace(/\.gdtf$/i,'').split('@')[0].trim()||'(ohne GDTF)'}return K[(txt(el,'Classing')||'').toLowerCase()]||'(ohne Klasse)'};
 function impClasses(doc){const K={};for(const e of doc.querySelectorAll('AUXData > Class'))K[(e.getAttribute('uuid')||'').toLowerCase()]=e.getAttribute('name')||'';return K}
 /* alle Objekte auflisten. Was weder Art, Name noch Layer als Traverse ausweist, wird an der Form geprüft (gleiche Regel wie classify in 08),
@@ -21,7 +21,7 @@ function impClasses(doc){const K={};for(const e of doc.querySelectorAll('AUXData
 async function impScan(P,prog){if(P.I)return P.I;const K=impClasses(P.doc),OV=trovOf(P.name),I=[],F=[];
  for(const ly of P.doc.querySelectorAll('Scene > Layers > Layer')){const l=ly.getAttribute('name')||LEER;(function rec(list){if(list)for(const el of list.children){const g=el.tagName==='GroupObject';if(!g&&!IMPOBJ.test(el.tagName)||kid(el,'ChildPosition'))continue;if(!g){let c=impCat(el,l);const ov=OV[trovId(el)];if(ov!=null&&(c==='truss'||c==='scene'))c=ov?'truss':'scene';const x={el,c,l,t:impTyp(el,c,K)};I.push(x);if(c==='scene'&&ov==null)F.push(x)}rec(kid(el,'ChildList'))}})(kid(ly,'ChildList'))}
  let y=performance.now();for(let i=0;i<F.length;i++){const x=F[i],g=new THREE.Group(),s=txt(x.el,'GDTFSpec');await P.geos(kid(x.el,'Geometries'),g,0);if(s)try{g.add((await(await P.gdtf(s)).tpl(txt(x.el,'GDTFMode'))).g.clone(true))}catch(e){}
-  g.updateMatrixWorld(true);if(slimObj(g))x.c='truss';if(performance.now()-y>60){if(prog)prog('Erkenne Traversen … '+i+' von '+F.length,19);await sleep();y=performance.now()}}
+  g.updateMatrixWorld(true);if(isPod(x.el)){const B=localBox(g,true);if(B)PODB.set(x.el,B)}else if(slimObj(g))x.c='truss';if(performance.now()-y>60){if(prog)prog('Erkenne Traversen … '+i+' von '+F.length,19);await sleep();y=performance.now()}}
  return P.I=I}
 const impHas=(S,c,k,v)=>!!(S[k]&&S[k][c]&&S[k][c].includes(v)),impIn=(S,c,l,t)=>!(S.c&&S.c[c])&&!impHas(S,c,'l',l)&&!impHas(S,c,'t',t);
 const impAll=S=>!S||!Object.keys(S.c||{}).length&&![S.l,S.t].some(o=>Object.values(o||{}).some(a=>a.length));

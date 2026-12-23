@@ -9,7 +9,7 @@
  h.addEventListener('pointerdown',e=>{on=true;document.body.classList.add('drag');try{h.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});h.addEventListener('pointermove',e=>{if(on)set(e)});
  h.addEventListener('pointerup',e=>{if(!on)return;on=false;document.body.classList.remove('drag');try{localStorage.setItem('mvr-split',set(e).toFixed(1))}catch(x){}});h.addEventListener('pointercancel',()=>{on=false;document.body.classList.remove('drag')});
  h.addEventListener('dblclick',()=>{document.body.style.setProperty('--sp','45%');try{localStorage.removeItem('mvr-split')}catch(x){}})})();
-$('#mdiag').onclick=showDiag;$('#mtheme').onclick=()=>setTheme(!light,true);smpTxt();$('#msimp').onclick=()=>{SMPON=!SMPON;try{localStorage.setItem('mvr-simp',SMPON?'1':'0')}catch(e){}smpTxt();pxDirty();status(SMPON?'Detailreiche Modelle werden vereinfacht dargestellt (flüssigeres Drehen).':'Modelle werden in voller Detailtreue gezeichnet.')};setTheme(light);$('#dgx').onclick=()=>{$('#dgd').hidden=true};
+$('#mdiag').onclick=showDiag;$('#mtheme').onclick=()=>setTheme(!light,true);$('#mdesign').onclick=()=>setDesign(!DESB,true);smpTxt();$('#msimp').onclick=()=>{SMPON=!SMPON;try{localStorage.setItem('mvr-simp',SMPON?'1':'0')}catch(e){}smpTxt();pxDirty();status(SMPON?'Detailreiche Modelle werden vereinfacht dargestellt (flüssigeres Drehen).':'Modelle werden in voller Detailtreue gezeichnet.')};setTheme(light);$('#dgx').onclick=()=>{$('#dgd').hidden=true};
 $('#dgc').onclick=async()=>{const t=$('#dgt').textContent;try{await navigator.clipboard.writeText(t);$('#dgc').textContent='Kopiert ✓'}catch(e){const r=document.createRange();r.selectNodeContents($('#dgt'));const s=getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');$('#dgc').textContent='Kopiert ✓'}catch(x){$('#dgc').textContent='Text ist markiert – bitte kopieren'}}setTimeout(()=>{$('#dgc').textContent='Text kopieren'},2500)};
 /* Bedienhinweis unten im 3D: nur bei den ersten 3 Starts und nur bis man das 3D zum ersten Mal bedient hat (+4 s) */
 let HINTX=false;try{const n=+localStorage.getItem('mvr-hintn')||0;HINTX=n>=3;localStorage.setItem('mvr-hintn',String(n+1))}catch(e){}
@@ -67,7 +67,7 @@ function navHtml(i){const lb=j=>{const f=fx[j];return'<b style="color:'+esc(f.co
 {let w=null;const d=$('#det3');d.addEventListener('pointerdown',e=>{w=navOn&&e.isPrimary&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)?{x:e.clientX,y:e.clientY,t:Date.now()}:null});
  d.addEventListener('pointerup',e=>{const p=w;w=null;if(!p||Date.now()-p.t>700)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)<55||Math.abs(dx)<2*Math.abs(dy))return;panel.sw=Date.now();navStep(dx<0?'next':'prev')});d.addEventListener('pointercancel',()=>{w=null})}
 function upPnav(){document.body.classList.toggle('pnav',navOn&&!$('#det3').hidden)}
-addEventListener('keydown',e=>{if(!navOn||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName||''))return;const k={ArrowRight:'next',ArrowLeft:'prev',ArrowDown:'dn',ArrowUp:'up'}[e.key];if(k){e.preventDefault();navStep(k)}});
+addEventListener('keydown',e=>{if(!navOn||offen(true)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName||''))return;const k={ArrowRight:'next',ArrowLeft:'prev',ArrowDown:'dn',ArrowUp:'up'}[e.key];if(k){e.preventDefault();navStep(k)}});
 document.querySelectorAll('#nav [data-n]').forEach(b=>b.onclick=()=>navStep(b.dataset.n));$('#navx').onclick=()=>setNav(false);
 let selH=[],areaGeo=null;
 function updMbar(){try{detRefresh()}catch(e){}markSel();clearTimeout(mflash.t);$('#mb').textContent=msel.size?(msel.size===1?'1 Lampe':msel.size+' Lampen')+' ausgewählt':'Lampen in Tabelle oder 3D antippen'}
@@ -78,12 +78,12 @@ function toggleM(i){msel.has(i)?msel.delete(i):msel.add(i);updMbar();const tr=do
 $('#mall').onclick=()=>{curList.forEach(f=>msel.add(f.i));updMbar();renderTable()};$('#mnone').onclick=()=>{msel.clear();updMbar();renderTable()};$('#medit2').onclick=()=>openEdit([...msel]);$('#mend').onclick=()=>setMulti(false);
 function openEdit(ids){ids=ids.filter(i=>fx[i]);if(!ids.length){status('Bitte zuerst eine oder mehrere Lampen auswählen.',null,true);return}
  edT=ids;const L=ids.map(i=>fx[i]),one=L.length===1,f0=L[0];
- $('#edt').textContent=one?'Lampe bearbeiten':L.length+' Lampen bearbeiten';$('#edn').textContent=one?'FID '+(fidT(f0)||'–')+' · '+f0.name:'Leere Felder bleiben unverändert.';
+ $('#edt').textContent=one?'Lampe bearbeiten':L.length+' Lampen bearbeiten';$('#edn').textContent=one?'FID '+(fidT(f0)||'–')+' · '+f0.name:'Leere Felder bleiben unverändert.'+(L.some(f=>!shown(f))?' Achtung: '+L.filter(f=>!shown(f)).length+' davon sind gerade ausgeblendet und werden mit geändert.':'');
  $('#edil').hidden=$('#ednl').hidden=!one;$('#edi').value=one?f0.fid||'':'';$('#ednm').value=one?(f0.name==='(ohne Name)'?'':f0.name):'';$('#edu').value=one&&f0.u||'';$('#eda').value=one&&f0.a||'';$('#edl').value=one?f0.layer||'':'';$('#edu').placeholder=$('#eda').placeholder=$('#edl').placeholder=one?'':'unverändert';
  const modes=[...new Set(L.flatMap(f=>f.modes?Object.keys(f.modes):[]))];
  $('#edm').innerHTML='<option value="">'+(one?'(unverändert: '+esc(f0.mode||'–')+')':'unverändert')+'</option>'+modes.map(m=>'<option>'+esc(m)+'</option>').join('');
  $('#edll').innerHTML=[...new Set(fx.map(f=>f.layer).filter(Boolean))].map(l=>'<option value="'+esc(l)+'">').join('');
- $('#edh').textContent=one?'':'Mit Adresse: Lampen werden fortlaufend ab dieser Adresse gepatcht (Reihenfolge wie in der Tabelle, Kanalzahl als Abstand, bei Überlauf nächstes Universum).';$('#edd').hidden=false}
+ $('#edh').textContent=one?'':'Mit Adresse: Lampen werden fortlaufend ab dieser Adresse gepatcht (Reihenfolge wie in der Tabelle, Kanalzahl als Abstand, bei Überlauf nächstes Universum).';$('#edd').hidden=false;if(PC)setTimeout(()=>{if(!$('#edd').hidden){$('#eda').focus();$('#eda').select()}})}
 const sig=f=>[f.u,f.a,f.mode,f.layer,f.fid,f.name].join('|');
 /* erste freie Lücke im Universum u, in die need Kanäle passen (ex = Lampen, die gerade umgepatcht werden) */
 function freeAddr(u,need,ex,sys=''){const occ=new Uint8Array(513);fx.forEach(f=>{if(ex.has(f.i)||f.u!==u||!f.a||(f.sys||'')!==sys)return;for(let s=f.a;s<=Math.min(512,f.a+(f.ch||1)-1);s++)occ[s]=1});RES.forEach(r=>{if(r.u===u&&(r.sys||'')===sys)for(let s=r.a;s<=Math.min(512,r.a+(r.ch||1)-1);s++)occ[s]=1});let run=0;for(let s=1;s<=512;s++){run=occ[s]?0:run+1;if(run>=need)return s-need+1}return 0}
@@ -94,17 +94,19 @@ function undoEdit(){const S=undoS.pop();if(!S){toast('Nichts rückgängig zu mac
  markClashes();applyFilter(false);updNav();refreshDmx();mkLabels();if(sel!=null&&fx[sel]){setDet(sel);if(!$('#det3').hidden)panel(sel)}toast('Letzte Änderung zurückgenommen ('+S.length+' Lampe'+(S.length>1?'n':'')+').')}
 function applyEdit(){const U=$('#edu').value.trim(),A=$('#eda').value.trim(),M=$('#edm').value,LY=$('#edl').value.trim(),u=U?+U:null,a=A?+A:null;
  if((U&&!(u>=1&&u%1===0))||(A&&!(a>=1&&a<=512&&a%1===0))){$('#edh').textContent='Ungültig: Universum ab 1, Adresse 1–512 (ganze Zahlen).';return}
+ if(u!=null&&a==null&&edT.length===1&&!fx[edT[0]].a){$('#edh').textContent='Diese Lampe hat noch keine Adresse. Bitte auch eine Adresse eintragen.';return}
  const L=edT.map(i=>fx[i]).sort((x,y)=>{const p=curList.indexOf(x),q=curList.indexOf(y);return(p<0?1e9:p)-(q<0?1e9:q)||x.i-y.i});
- let cu=u??(L[0].u||1),ca=a,n=0,skip=0,dupF='';const snap=L.map(f=>({f,u:f.u,a:f.a,abs:f.abs,mode:f.mode,ch:f.ch,layer:f.layer,fid:f.fid,name:f.name,edited:!!f.edited,saved:!!f.saved,orig:f.orig}));
+ let cu=u??(L[0].u||1),ca=a,n=0,skip=0,ohneA=0,dupF='';const GE=new Set(),snap=L.map(f=>({f,u:f.u,a:f.a,abs:f.abs,mode:f.mode,ch:f.ch,layer:f.layer,fid:f.fid,name:f.name,edited:!!f.edited,saved:!!f.saved,orig:f.orig}));
  L.forEach(f=>{f.orig=f.orig||{u:f.u,a:f.a,mode:f.mode,layer:f.layer,fid:f.fid,name:f.name};let ch=false;
-  if(M){if(f.modes&&M in f.modes){f.mode=M;f.ch=f.modes[M].ch;ch=true}else skip++}
+  if(M){if(f.modes&&M in f.modes){if(f.mode!==M){f.mode=M;f.ch=f.modes[M].ch;ch=true}}else skip++}
   if(LY&&LY!==f.layer){f.layer=LY;ch=true}
   if(L.length===1){const FI=$('#edi').value.trim(),NM=$('#ednm').value.trim();if(FI!==String(f.fid||'')){f.fid=FI;ch=true;if(FI&&fx.some(o=>o!==f&&o.sys===f.sys&&String(o.fid||'')===FI))dupF=FI}if(NM&&NM!==f.name){f.name=NM;ch=true}}
-  if(a!=null){const w=f.ch||1;if(L.length>1&&ca+w-1>512){cu++;ca=1}f.u=cu;f.a=ca;ca+=w;ch=true}else if(u!=null&&u!==f.u){f.u=u;ch=true}
-  if(f.u&&f.a)f.abs=(f.u-1)*512+f.a;if(ch){f.edited=true;f.saved=false;n++}});
- if(n){undoS.push(snap);if(undoS.length>30)undoS.shift()}
+  if(a!=null){const w=f.ch||1;if(L.length>1&&ca+w-1>512){cu++;ca=1}if(f.u!==cu||f.a!==ca){f.u=cu;f.a=ca;ch=true}ca+=w}else if(u!=null&&!f.a)ohneA++;else if(u!=null&&u!==f.u){f.u=u;ch=true}
+  if(f.u&&f.a)f.abs=(f.u-1)*512+f.a;if(ch){f.edited=true;f.saved=false;n++;GE.add(f)}});
+ if(n){undoS.push(snap.filter(x=>GE.has(x.f)));if(undoS.length>30)undoS.shift()}
  $('#edd').hidden=true;markClashes();applyFilter(false);updNav();refreshDmx();mkLabels();if(sel!=null&&fx[sel]){setDet(sel);if(!$('#det3').hidden)panel(sel)}
- toast(n+' Lampen geändert'+(skip?' · '+skip+' ohne passenden Modus':'')+(dupF?' · Achtung: FID '+dupF+' ist jetzt doppelt vergeben':'')+(a!=null&&L.some(f=>resAt(f.u,f.a,f.ch,f.sys||'').length)?' · Achtung: Adresse ist schon durch eine nicht geladene Lampe belegt':'')+' – über ☰ speichern oder rückgängig machen.')}
+ const ueb=L.filter(f=>GE.has(f)&&f.a&&f.a+(f.ch||1)-1>512).length;if(!n&&!skip&&!ohneA){toast('Nichts geändert.');return}
+ toast(n+' Lampe'+(n===1?'':'n')+' geändert'+(ohneA?' · '+ohneA+' ohne Adresse übersprungen':'')+(ueb?' · Achtung: '+(ueb===1?'eine Lampe ragt':ueb+' Lampen ragen')+' über Adresse 512 hinaus':'')+(skip?' · '+skip+' ohne passenden Modus':'')+(dupF?' · Achtung: FID '+dupF+' ist jetzt doppelt vergeben':'')+(a!=null&&L.some(f=>resAt(f.u,f.a,f.ch,f.sys||'').length)?' · Achtung: Adresse ist schon durch eine nicht geladene Lampe belegt':'')+' – über ☰ speichern oder rückgängig machen.')}
 $('#edok').onclick=applyEdit;$('#edno').onclick=()=>{$('#edd').hidden=true};$('#edd').onclick=e=>{if(e.target.id==='edd')$('#edd').hidden=true};
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:r&3|8).toString(16)})).toUpperCase();
 function mat2s(m){const e=m.elements,r=n=>{const v=+n.toFixed(6);return Object.is(v,-0)?0:v};return'{'+[e[0],e[1],e[2]].map(r)+'}{'+[e[4],e[5],e[6]].map(r)+'}{'+[e[8],e[9],e[10]].map(r)+'}{'+[e[12]*1000,e[13]*1000,e[14]*1000].map(r)+'}'}
@@ -113,10 +115,12 @@ function saveHow(){return new Promise(res=>{let v=null;const inP=!!(curFile&&cur
 async function fReplace(id,buf){await dbTx(['files','data'],'readwrite',t=>{const fs=t.objectStore('files');fs.get(id).onsuccess=e=>{const m=e.target.result;if(m)fs.put(Object.assign({},m,{size:buf.byteLength,changed:Date.now(),srvName:undefined,srvHash:undefined}))};t.objectStore('data').put({id,data:buf})})}
 /* Ganze MVR um 90° drehen (um die senkrechte Achse durch den Nullpunkt): Ansicht, Pläne und Abstände drehen sofort mit;
    in der Datei bekommt jedes Objekt direkt unter einem Layer die gedrehte Matrix, so stimmt es auch in anderen Programmen. */
-let ROT=0,ROT0=0;
-function rotMvr(deg){if(!fx.length||!mvrDoc||!world)return;const R=new THREE.Matrix4().makeRotationZ(-deg*Math.PI/180);
+let ROT=0,ROT0=0,ROTB=0;   // ROT0 = zuletzt gespeichert, ROTB = Ausrichtung der Datei unter fileName
+function rotMvr(deg){if(!fx.length||!mvrDoc||!world)return;if(TV)trvClose();const R=new THREE.Matrix4().makeRotationZ(-deg*Math.PI/180),TR=trefGet(),alt=trs().G.filter(g=>!g.vert).map(g=>({o:g.pcs[0].o,v:TR[g.sig],p:g.o0.clone().addScaledVector(g.d,g.ref)}));
  mvrDoc.querySelectorAll('Scene > Layers > Layer').forEach(ly=>{const L=mvrMat(ly),K=L.clone().invert().multiply(R).multiply(L),cl=kid(ly,'ChildList');if(!cl)return;[...cl.children].forEach(el=>{let mt=kid(el,'Matrix');const N=K.clone().multiply(mvrMat(el));if(!mt){mt=mvrDoc.createElement('Matrix');el.insertBefore(mt,el.firstChild)}mt.textContent=mat2s(N)})});
- world.rotation.z-=deg*Math.PI/180;wUpd();ROT=((ROT+deg)%360+360)%360;TRS=null;FLY=null;
+ world.rotation.z-=deg*Math.PI/180;wUpd();ROT=((ROT+deg)%360+360)%360;TRS=null;FLY=null;closePanel();ansDreh(R);
+ /* Bezugspunkte bleiben an derselben Stelle der Traverse, auch wenn sich ihr Anfang durch das Drehen ändert */
+ {const T=trefAll(),k=trefKey(),N={};trs().G.forEach(g=>{const a=alt.find(a=>g.pcs.some(p=>p.o===a.o));if(!a||!a.v)return;const s=+Math.max(0,Math.min(g.len,a.p.applyMatrix4(R).sub(g.o0).dot(g.d))).toFixed(4);if(typeof a.v==='object')N[g.sig]={m:a.v.m,s};else if(s)N[g.sig]=s});if(T[k]&&T[k]._ud)N._ud=T[k]._ud;if(Object.keys(N).length||T[k]){T[k]=N;try{localStorage.setItem('mvr-tref',JSON.stringify(T))}catch(e){}}TRS=null}
  try{if(measOn)setMeas(false)}catch(e){}try{if(AR)areaEnd()}catch(e){}try{mkLabels();markSel()}catch(e){}renderTable();if(sel!=null&&fx[sel]){setDet(sel);if(!$('#det3').hidden)panel(sel)}try{fit(lastAll,curPre)}catch(e){}dirty=true}
 function rotDlg(){const txt=()=>'<p>Dreht die ganze MVR um die senkrechte Achse (von oben gesehen). Draufsicht, Vorder-/Seitenansicht, Pläne, Hängeplan und die Zählrichtung der Abstände drehen mit.</p><p style="font-size:18px">Aktuell: <b>'+(ROT?ROT+'° gedreht':'wie in der Datei')+'</b></p><div class="sqb"><button class="btn" data-rt="-90" type="button">↺ 90° links</button><button class="btn" data-rt="90" type="button">↻ 90° rechts</button><button class="btn ghost w" data-rt="180" type="button">180° drehen</button>'+(ROT?'<button class="btn ghost w" data-rt="0" type="button">Zurück wie in der Datei</button>':'')+'</div>'+(ROT!==ROT0?'<div class="sqb"><button class="btn w" data-rs="1" type="button">Mit neuer Ausrichtung speichern …</button></div><p>Du wirst gefragt, ob eine neue Datei entsteht oder – bei einer MVR aus dem Projekt – die geöffnete ersetzt wird.</p>':''),
  bind=()=>{const sb=$('#cfb').querySelector('[data-rs]');if(sb)sb.onclick=()=>{if(openList.done)openList.done(false);saveMvr()};$('#cfb').querySelectorAll('[data-rt]').forEach(b=>{b.onclick=()=>{const d=+b.dataset.rt;rotMvr(d===0?(360-ROT)%360:d);$('#cfb').innerHTML=txt();bind();toast(ROT?'MVR um '+ROT+'° gedreht.':'Ausrichtung wie in der Datei.')}})};
@@ -128,11 +132,12 @@ function writeEdits(){const E=fx.filter(f=>f.edited&&f.el);if(!E.length)return 0
    if(f.u&&f.a){let A=kid(el,'Addresses');if(!A){A=doc.createElement('Addresses');el.appendChild(A)}
     let ad=kids(A,'Address').find(x=>(x.getAttribute('break')||'0')==='0')||kids(A,'Address')[0];if(!ad){ad=doc.createElement('Address');ad.setAttribute('break','0');A.appendChild(ad)}
     ad.textContent=ad.textContent.includes('.')?f.u+'.'+f.a:String((f.u-1)*512+f.a)}
+   else{/* Lampe hat keine Adresse (mehr), z. B. nach Rückgängig: früher geschriebene entfernen */const A=kid(el,'Addresses'),ad=A&&(kids(A,'Address').find(x=>(x.getAttribute('break')||'0')==='0')||kids(A,'Address')[0]);if(ad&&addr(ad.textContent)){ad.remove();if(!A.children.length)A.remove()}}
    const gm=kid(el,'GDTFMode');if(gm&&f.mode)gm.textContent=f.mode;
    let fe=kid(el,'FixtureID');const fv=String(f.fid||'');if(fe){if(fe.textContent.trim()!==fv)fe.textContent=fv}else if(fv){fe=doc.createElement('FixtureID');fe.textContent=fv;el.appendChild(fe)}const fn=kid(el,'FixtureIDNumeric');if(fn&&/^\d+$/.test(fv)&&fn.textContent.trim()!==fv)fn.textContent=fv;
    if(f.name&&f.name!=='(ohne Name)'&&el.getAttribute('name')!==f.name)el.setAttribute('name',f.name);
    let cur=el.parentNode;while(cur&&cur.tagName!=='Layer')cur=cur.parentNode;
-   if(f.layer&&(!cur||cur.getAttribute('name')!==f.layer)){let ly=layers.find(l=>l.getAttribute('name')===f.layer);
+   if(f.layer&&(!cur||(cur.getAttribute('name')||LEER)!==f.layer)){let ly=layers.find(l=>(l.getAttribute('name')||LEER)===f.layer);
     if(!ly){ly=doc.createElement('Layer');ly.setAttribute('uuid',uid());ly.setAttribute('name',f.layer);const m0=doc.createElement('Matrix');m0.textContent='{1,0,0},{0,1,0},{0,0,1},{0,0,0}';ly.appendChild(m0);doc.querySelector('Scene > Layers').appendChild(ly);layers.push(ly)}
     let cl=kid(ly,'ChildList');if(!cl){cl=doc.createElement('ChildList');ly.appendChild(cl)}
     let mt=kid(el,'Matrix');if(!mt){mt=doc.createElement('Matrix');el.insertBefore(mt,el.firstChild)}
@@ -148,15 +153,17 @@ function packMvr(doc,trim,extra){let xs=new XMLSerializer().serializeToString(do
  if(extra)extra.forEach(v=>{out[v.file]=[v.bytes,{level:9}]});
  return fflate.zipSync(out)}
 const safeName=n=>n.replace(/\.mvr$/i,'').replace(/[\\/:*?"<>|]+/g,'_').trim()||'MVR';
+/* freier Dateiname: nie wie die geöffnete Datei oder eine andere im Projekt p – Bezugspunkte, Ansichten usw. hängen am Dateinamen */
+async function freiName(n,p){const S=new Set([fileName]);if(p)(await pList()).f.forEach(f=>{if(f.pid===p&&f.kind!=='pdf')S.add(f.name)});if(!S.has(n))return n;const b=safeName(n);let k=2;while(S.has(b+'_'+k+'.mvr'))k++;return b+'_'+k+'.mvr'}
 async function saveMvr(){const E=fx.filter(f=>f.edited&&f.el),rd=((ROT-ROT0)%360+360)%360;if(!E.length&&!ROT){toast('Keine Änderungen vorhanden.');return}
  const rows=E.map(f=>{const o=f.orig||{},c=[];if(o.u!==f.u||o.a!==f.a)c.push('Adresse '+(o.u?o.u+'.'+o.a:'–')+' → <b>'+(f.u?f.u+'.'+f.a:'–')+'</b>');if(o.mode!==f.mode)c.push('Modus '+esc(o.mode||'–')+' → <b>'+esc(f.mode||'–')+'</b>');if(o.layer!==f.layer)c.push('Layer '+esc(o.layer||'–')+' → <b>'+esc(f.layer||'–')+'</b>');if('fid' in o&&o.fid!==f.fid)c.push('FID '+esc(o.fid||'–')+' → <b>'+esc(fidT(f)||'–')+'</b>');if('name' in o&&o.name!==f.name)c.push('Name '+esc(o.name||'–')+' → <b>'+esc(f.name)+'</b>');
   return'<div class="r"><b style="color:'+esc(f.col)+';min-width:3.2em;font-size:17px">'+cell(fidT(f))+'</b><span>'+esc(f.name)+'<br>'+(c.join(' · ')||'wie im Original')+'</span></div>'}).join('');
  if(!(await openList(E.length?E.length+' Lampe'+(E.length>1?'n':'')+' geändert':'Neue Ausrichtung','<p>Diese Änderungen kommen in die neue MVR. Das Original bleibt unverändert.</p>'+(ROT?'<div class="r"><b style="min-width:3.2em;font-size:17px">↻</b><span>Ganze MVR um <b>'+ROT+'°</b> gedreht (im Uhrzeigersinn, von oben gesehen)</span></div>':'')+rows,'Weiter')))return;
- const how=await saveHow();if(!how)return;if(how==='replace'){try{const n=writeEdits(),bytes=packMvr(mvrDoc,false);await projFor();await fReplace(curFile.id,bytes.buffer);fx.forEach(f=>{if(f.edited)f.saved=true});ROT0=ROT;renderTable();toast('„'+fileName+'“ im Projekt ersetzt'+(n?' ('+n+' Lampen geändert'+(ROT?', '+ROT+'° gedreht':'')+')':ROT?' (neue Ausrichtung)':'')+'.')}catch(e){status('Ersetzen fehlgeschlagen: '+(e.message||e),null,true)}return}
+ const how=await saveHow();if(!how)return;if(how==='replace'){try{const n=writeEdits(),bytes=packMvr(udStand(),false);await projFor();await fReplace(curFile.id,bytes.buffer);{/* „Import-Auswahl ändern“ muss ab jetzt die neue Fassung öffnen, mit derselben Auswahl */const S=OPN&&impGet()[impKey(OPN.file)],nf=new File([bytes],fileName);OPN={file:nf,stored:curFile};if(S)impSet(nf,S)}fx.forEach(f=>{if(f.edited)f.saved=true});merkMit(fileName);ROT0=ROTB=ROT;TRS=null;renderTable();toast('„'+fileName+'“ im Projekt ersetzt'+(n?' ('+n+' Lampen geändert'+(ROT?', '+ROT+'° gedreht':'')+')':ROT?' (neue Ausrichtung)':'')+'.')}catch(e){status('Ersetzen fehlgeschlagen: '+(e.message||e),null,true)}return}
  const nm=await askName('Wie soll die geänderte MVR heißen?',safeName(fileName||'Patch')+(ROT&&!E.length?'_gedreht':'_bearbeitet'));if(nm==null)return;
- try{const n=writeEdits(),bytes=packMvr(mvrDoc,false),name=safeName(nm)+'.mvr';saveBlob(new Blob([bytes],{type:'application/octet-stream'}),name);
-  if(curFile)projFor().then(p=>fAdd(p,name,bytes.buffer)).catch(()=>{});fx.forEach(f=>{if(f.edited)f.saved=true});ROT0=ROT;renderTable();
-  toast((n?n+' geänderte Lampen':'Neue Ausrichtung')+(ROT&&n?' und Drehung um '+ROT+'°':'')+' in neue MVR-Datei geschrieben (Original unverändert)'+(curFile?' – liegt auch im Projekt.':'.'))}
+ try{let p=null;if(curFile)try{p=await projFor()}catch(e){}const n=writeEdits(),bytes=packMvr(udStand(),false),name=await freiName(safeName(nm)+'.mvr',p);saveBlob(new Blob([bytes],{type:'application/octet-stream'}),name);
+  let imP=!!p;if(p)try{await fAdd(p,name,bytes.buffer)}catch(e){imP=false}fx.forEach(f=>{if(f.edited)f.saved=true});if(name!==fileName)merkMit(name);ROT0=ROT;renderTable();
+  toast((n?n+' geänderte Lampen':'Neue Ausrichtung')+(ROT&&n?' und Drehung um '+ROT+'°':'')+' in „'+name+'“ geschrieben (Original unverändert)'+(imP?' – liegt auch im Projekt.':curFile?'. Im Projekt konnte sie nicht abgelegt werden.':'.'))}
  catch(e){status('Speichern fehlgeschlagen: '+(e.message||e),null,true)}}
 /* ===== DMX-Detailansicht je Universum (alle 512 Adressen, Bearbeiten) ===== */
 let dxU=null,dxA=null;
@@ -191,13 +198,13 @@ function slimObj(o){const B=new THREE.Box3(),tb=new THREE.Box3(),inv=new THREE.M
  if(B.isEmpty())return false;const d=B.getSize(new THREE.Vector3()).toArray().sort((a,b)=>b-a);/* 0,1 mm Spielraum: genau 1 m breite Teile dürfen nicht je nach Rundung mal so, mal so zählen */const e=1e-4;return d[0]>=2-e&&d[1]<=1+e&&d[0]>=4*d[1]-e}
 function classify(){wUpd();const OV=trovOf(fileName);
  world.traverse(o=>{const el=o.userData.el;if(!el||o.userData.fid!==undefined)return;let ly='';for(let x=o;x;x=x.parent)if(x.userData.layer!=null){ly=x.userData.layer;break}
-  const au=trName(el,ly)||slimObj(o),ov=OV[trovId(el)],tr=ov==null?au:!!ov;o.userData.trA=au;
+  const au=!isPod(el)&&(trName(el,ly)||slimObj(o)),ov=OV[trovId(el)],tr=ov==null?au:!!ov;o.userData.trA=au;
   o.userData.tr=tr;if(tr)o.userData.truss=1})}
 function indexScene(){classify();SM={};world.children.forEach(L=>{const n=L.userData.layer;if(n==null)return;const a=SM[n]=SM[n]||[];(function rec(o){if(o.userData.fid!==undefined)return;if(o.isMesh)a.push(o);o.children.forEach(rec)})(L)})}
 function updFbar(){const a=FL.lay.size,b=FL.typ.size;$('#fbar').hidden=!(a||b);$('#fbt').textContent='Filter aktiv: '+[a?a+' Layer':'',b?b+' Lampentyp'+(b>1?'en':''):''].filter(Boolean).join(' und ')+' ausgeblendet · '+fx.filter(shown).length+' von '+fx.length+' Lampen sichtbar'}
 function applyFilter(refit){pxDirty();fx.forEach(f=>{f.g.visible=shownB(f)});for(const n in SM){const on=!FL.lay.has(n);SM[n].forEach(m=>{m.visible=on})}
  if(sel!=null&&fx[sel]&&!shown(fx[sel])){closePanel();mark3d(null);sel=null;$('#det').textContent='Kein Gerät ausgewählt.'}
- updFbar();renderTable();updNav();if(refit!==false&&R)fit(lastAll,curPre);if(stkOn)try{stkBuild()}catch(e){}dirty=true}
+ updFbar();renderTable();updNav();if(refit!==false&&R)fit(lastAll,curPre);if(TV)trvVis();else if(stkOn)try{stkBuild()}catch(e){}ansNeu();dirty=true}
 function fillFilter(){const lc={},tc={};fx.forEach(f=>{lc[f.layer]=(lc[f.layer]||0)+1;tc[tkey(f)]=(tc[tkey(f)]||0)+1});
  const wt=n=>(lc[n]?0:(SM[n]||[]).length?1:2),names=[...new Set(LAYS.concat(Object.keys(lc)))].map((n,i)=>[n,i]).sort((a,b)=>wt(a[0])-wt(b[0])||a[1]-b[1]).map(x=>x[0]),row=(k,v,n,on,col)=>'<label><input type="checkbox" data-'+k+'="'+esc(v)+'"'+(on?' checked':'')+'>'+(col?'<span class="sw" style="background:'+esc(col)+';margin:0"></span>':'')+'<span>'+esc(v)+'</span><i>'+n+'</i></label>';
  $('#fllay').innerHTML=names.map(n=>row('lay',n,(lc[n]||0)+' Lampen'+((SM[n]||[]).length?' · Szene':''),!FL.lay.has(n))).join('')||'<div class="empty">Keine Layer</div>';
