@@ -33,7 +33,7 @@
 <button class="btn ghost" id="sback" type="button" hidden>Zurück zur geöffneten Datei</button>
 <button class="btn" id="supd" type="button" hidden></button><button class="btn" id="sapk" type="button" hidden></button><div id="smsg"></div><div id="spg" class="bar" hidden><i></i></div>
 <small>Alles bleibt auf diesem Gerät: Projekte, MVR-Dateien, Zuschnitte und Pläne werden nur lokal gespeichert. Auf einen MVR-Server gelangt nur, was du ausdrücklich mit „Auf Server hochladen“ auswählst.</small></div>
-<div id="wprog" hidden><div class="wpc"><b id="wpt">Bitte warten …</b><small id="wps" hidden></small><div class="wpbar"><i id="wpb"></i></div><span id="wpp"></span></div></div>
+<div id="wprog" hidden><div class="wpc"><b id="wpt">Bitte warten …</b><small id="wps" hidden></small><div class="wpbar"><i id="wpb"></i></div><span id="wpp"></span><button class="btn ghost" id="wpx" type="button" hidden>Schon öffnen (läuft im Hintergrund weiter)</button></div></div>
 <div id="svd" hidden><div class="dlg"><div class="dh"><b>Datei fertig</b><button class="xb" id="svx" type="button" aria-label="Schließen" title="Schließen">✕</button></div><p id="svt"></p><p id="svh" class="svh" hidden>iPhone/iPad: im Teilen-Menü „In Dateien sichern“ wählen.</p><div class="bt"><button class="btn" id="svsh" type="button">Teilen / Sichern …</button><button class="btn ghost" id="svdl" type="button">Herunterladen</button></div></div></div>
 <div id="lpd" hidden><div class="dlg"><div class="dh lpn"><button class="btn" id="lpp" type="button" aria-label="Vorherige Lampe" title="Vorherige Lampe im Universum">◀</button><b id="lpt"></b><button class="btn" id="lpn" type="button" aria-label="Nächste Lampe" title="Nächste Lampe im Universum">▶</button><button class="xb" id="lpx" type="button" aria-label="Schließen" title="Schließen">✕</button></div><div id="lpb"></div><div class="bt"><button class="btn" id="lpe" type="button">Bearbeiten</button><button class="btn ghost" id="lp3" type="button">In 3D</button><button class="btn ghost" id="lpj" type="button">Im Patch</button></div></div></div>
 <div id="lei" hidden><pre></pre><div><button class="btn ghost" id="leic" type="button">Kopieren</button><button class="btn ghost" id="leix" type="button">Aus</button></div></div>
@@ -167,7 +167,7 @@
 <!-- three.js r187 + OrbitControls/TDSLoader/GLTFLoader/DRACOLoader als ein klassisches Skript (gebaut mit three-bauen\three-bauen.ps1) -->
 <script src="libs/three-bundle.js"></script>
 <script src="libs/fflate.js" onerror="fb('https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js')"></script>
-<script>'use strict';const VER='4.1';</script>
+<script>'use strict';const VER='4.2';</script>
 <script src="js/01-grundlagen-dateien.js" charset="utf-8"></script>
 <script src="js/02-datenmodell.js" charset="utf-8"></script>
 <script src="js/03-3d.js" charset="utf-8"></script>

@@ -76,7 +76,9 @@ $('#mmeas').onclick=()=>setMeas(!measOn);$('#msx').onclick=()=>setMeas(false);
 /* ===== Ansichten merken: Kamerastellungen je Datei, auf diesem Gerät gespeichert ===== */
 const vwAll=()=>{try{return JSON.parse(localStorage.getItem('mvr-views')||'{}')||{}}catch(e){return{}}},vwGet=()=>vwAll()[fileName]||[],vwSet=L=>{const A=vwAll();if(L.length)A[fileName]=L;else delete A[fileName];try{localStorage.setItem('mvr-views',JSON.stringify(A))}catch(e){}};
 function vwList(on){const l=$('#vwl');if(on){const L=vwGet(),b=$('#vwb').getBoundingClientRect();l.innerHTML=(L.length?L.map((v,i)=>'<div class="vr"><button class="mi" data-v="'+i+'" type="button">'+esc(v.n)+'</button><button class="ar" data-vx="'+i+'" type="button" aria-label="Ansicht löschen" title="Löschen">✕</button></div>').join(''):'<div class="empty">Noch keine Ansicht gemerkt.</div>')+'<div class="msep"></div><button class="mi" data-va="1" type="button">＋ Aktuelle Ansicht merken</button>';
-  l.style.top=(b.bottom+4)+'px';l.style.left='';l.style.right=Math.max(8,innerWidth-b.right)+'px';l.style.maxHeight=Math.max(140,innerHeight-b.bottom-16)+'px'}pop(l,on)}
+  l.style.top=(b.bottom+4)+'px';l.style.right='';l.style.maxHeight=Math.max(140,innerHeight-b.bottom-16)+'px'}pop(l,on);
+ /* immer ganz im Bild: am Handy steht der Stern links in der zweiten Knopfzeile */
+ if(on){const b=$('#vwb').getBoundingClientRect(),w=l.offsetWidth,h=l.offsetHeight;l.style.left=Math.max(8,Math.min(b.width?b.right-w:innerWidth,innerWidth-w-8))+'px';l.style.top=Math.max(8,Math.min(b.bottom+4,innerHeight-h-8))+'px'}}
 $('#vwb').onclick=$('#mviews').onclick=e=>{e.stopPropagation();if(!fx.length)return;if(e.currentTarget.id==='mviews'){if(!wide())setTab('view3d');else if(mx()&&mx()!=='view')applyMax('view')}vwList(!isOpen($('#vwl')))};
 $('#vwl').onclick=async e=>{const a=e.target.closest('[data-va]'),v=e.target.closest('[data-v]'),x=e.target.closest('[data-vx]'),L=vwGet();
  if(x){L.splice(+x.dataset.vx,1);vwSet(L);vwList(true);return}

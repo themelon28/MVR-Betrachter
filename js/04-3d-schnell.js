@@ -23,7 +23,7 @@ function smpRun(){if(SMPT)return;SMPT=setTimeout(async()=>{leiOpt(true);
   await MeshoptSimplifier.ready;MeshoptSimplifier.useExperimentalFeatures=true /* für „Prune“: winzige lose Teile in groben Stufen weglassen */}catch(e){console.warn('Vereinfachen nicht möglich:',e);SMPON=false;SMPQ=[];SMPT=0;smpProg();return}
  await smkLade(SMPQ.slice(0,64));   // schon früher gerechnete Modelle vom Gerät holen (04b)
  const t0=performance.now();while(SMPQ.length&&(SMPQ[0].k0||!SMKON)&&performance.now()-t0<100){const q=SMPQ.shift(),g=q.g;SMPWD+=q.w||0;if(q.c){smcMake(q);continue}let G=null;try{G=smkMake(g,q.s)}catch(e){console.warn('Vereinfachen:',e)}SMP.set(g,G||1);if(G)SMPA.push(G)}
- SMPT=0;if(SMPQ.length)smpRun();else{leiOpt(false);pxDirty()}smpProg()},40)}
+ SMPT=0;if(SMPQ.length)smpRun();else{leiOpt(false);pxDirty()}smpProg()},OPTL===1?0:40)}
 /* Grobe Stufen für gebündelte Stücke, die auf dem Bildschirm klein sind: 3 % und 10 % der Modellgröße (nachgemessen wie oben), dazu ein
  einfacher Quader für alles unter 3 Pixel. Gezeichnet werden sie nur, wenn die Abweichung unter 1 Pixel bleibt (pxLod). */
 const SMC_LIM=[.03,.1],triOf=g=>(g.index?g.index.count:g.attributes.position?g.attributes.position.count:0)/3;
@@ -74,8 +74,15 @@ function smpClear(){SMPA.forEach(G=>G.dispose());SMPA=[];SMCA.forEach(G=>G.dispo
 /* Anzeige „3D wird optimiert … x %“ (ab 3.16): solange Modelle im Hintergrund vereinfacht werden, unten eine kleine Leiste, die nichts blockiert.
  Fortschritt = erledigte / angemeldete Dreiecke. Kommen neue Aufträge hinzu (grobe Stufen), läuft die Zahl nie rückwärts. Erst nach kurzer
  Ruhe ausblenden, weil auf die Vereinfachung gleich die groben Stufen folgen. Kleine Mengen (< 0,4 s Arbeit) zeigen gar nichts an. */
+/* Beim Öffnen gleich im Ladefenster fertig optimieren (4.2), damit der 3D-Reiter sofort flüssig ist – auch wenn gerade die Patch-Liste offen
+ ist. OPTL: 0 = aus, 1 = Ladefenster wartet, 2 = „Schon öffnen“ gedrückt (Rest läuft wie bisher im Hintergrund weiter). OPTWAIT=false nur für Tests. */
+let OPTL=0,OPTWAIT=true;
+async function optWarte(sub){if(!OPTWAIT||!SMPON||!PXON||!R||!world)return;const x=$('#wpx'),t0=performance.now();OPTL=1;x.onclick=()=>{OPTL=2};let p=0;
+ try{for(let r=0;r<5&&OPTL===1;r++){if(PXD)pxSync();if(!SMPQ.length&&!SMPT)break;const w0=r?SMPW-SMPQ.reduce((a,q)=>a+(q.w||0),0):0,a=r?70:0,b=r?99:70;   // 1. Runde Modelle, danach grobe Stufen
+   while((SMPQ.length||SMPT)&&OPTL===1){p=Math.max(p,Math.min(b,a+(b-a)*(SMPWD-w0)/Math.max(SMPW-w0,1)));if(performance.now()-t0>300){x.hidden=false;wp('3D wird optimiert …',p,sub)}await new Promise(k=>setTimeout(k,50))}}}
+ catch(e){console.warn('Optimieren beim Öffnen:',e)}finally{OPTL=0;x.hidden=true;smpProg()}}
 let SMPW=0,SMPWD=0,SMPS=0,SMPH=0,SMPV=0;
-function smpProg(){const b=$('#optb');if(!b)return;const on=SMPQ.length>0&&SMPON;clearTimeout(SMPH);
+function smpProg(){const b=$('#optb');if(!b)return;if(OPTL===1){clearTimeout(SMPH);b.hidden=true;return}const on=SMPQ.length>0&&SMPON;clearTimeout(SMPH);
  if(on){if(!SMPS)SMPS=performance.now();if(b.hidden&&performance.now()-SMPS<400){SMPH=setTimeout(smpProg,420);return}
   SMPV=Math.max(SMPV,Math.min(99,Math.round(100*SMPWD/Math.max(SMPW,1))));$('#optt').textContent='3D wird optimiert … '+SMPV+' %';$('#optp').style.width=Math.max(3,SMPV)+'%';b.hidden=false;return}
  SMPH=setTimeout(()=>{if(SMPQ.length&&SMPON)return;if(!b.hidden){$('#optp').style.width='100%';$('#optt').textContent='3D optimiert ✓';setTimeout(()=>{if(!SMPQ.length)b.hidden=true},700)}SMPW=SMPWD=SMPS=SMPV=0},b.hidden?0:900)}
