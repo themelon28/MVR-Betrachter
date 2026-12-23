@@ -12,7 +12,7 @@ function vwxLauf(buf,sag){return new Promise((ok,no)=>{const direkt=async()=>{tr
  if(typeof Worker==='undefined'||location.protocol==='file:'){direkt();return}let w;try{w=new Worker('libs/vwx-bundle.js')}catch(e){direkt();return}let da=false;
  w.onmessage=e=>{const d=e.data;da=true;if(d.t)sag(d.t,d.p);else if(d.ok){w.terminate();ok(d.ok)}else{w.terminate();no(new Error(d.fehler))}};w.onerror=e=>{w.terminate();if(da)no(new Error('Nicht genug Speicher oder Fehler beim Lesen ('+(e.message||'unbekannt')+').'));else direkt()};w.postMessage({buf})})}
 /* VWX → Datei mit der umgewandelten MVR; null = am Handy abgelehnt */
-async function vwxDatei(file,buf,sag){if(istHandy()&&file.size>VWXMAX){wpEnd();await openList('Vectorworks-Datei','<p>„'+esc(file.name)+'“ ist zu groß, um sie auf diesem Gerät zu lesen.</p><p><b>So geht es:</b> Die Datei am PC im MVR-Betrachter öffnen und im Menü „Datei“ → „Für das Handy speichern …“ wählen. Die kleine Datei dann hier öffnen.</p>');return null}
+async function vwxDatei(file,buf,sag){if(istHandy()&&file.size>VWXMAX){wpEnd();await openList('Vectorworks-Datei','<p>„'+esc(file.name)+'“ ist zu groß, um sie auf diesem Gerät zu lesen.</p><p><b>So geht es:</b> Die Datei am PC im MVR-Betrachter öffnen und im Menü „Speichern und Teilen“ → „Für das Handy speichern …“ wählen. Die kleine Datei dann hier öffnen.</p>');return null}
  const r=await vwxLauf(buf,sag);VWXB={n:r.n,weg:r.weg,gdtf:r.gdtf,name:file.name};return new File([r.mvr],file.name.replace(/\.vwx$/i,'')+'.mvr',{type:'application/octet-stream'})}
 /* nach dem Öffnen: was übernommen und was weggelassen wurde */
 function vwxBericht(){const B=VWXB;if(!B)return;const z=(n,e,m)=>n?'<div class="r"><span>'+(n===1?e:m)+'</span><b>'+n+'</b></div>':'';

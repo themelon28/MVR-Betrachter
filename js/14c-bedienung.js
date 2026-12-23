@@ -93,7 +93,7 @@ addEventListener('keydown',e=>{if(IE||e.defaultPrevented)return;const cmd=(e.ctr
  if(cmd&&k==='f'){if(!offen()&&fx.length){e.preventDefault();suche()}return}
  if(cmd&&k==='z'&&!tippt(e)&&!offen()&&undoS.length){e.preventDefault();undoEdit();return}
  if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(k==='Escape'){if(!$('#svd').hidden){$('#svx').click();return}if(offen(true)||AR||TZ||document.body.classList.contains('dmxo'))return;if(!$('#trd').hidden){$('#trdx').click();return}
+ if(k==='Escape'){if(!$('#svd').hidden){$('#svx').click();return}if(offen(true)||AR||TZ||document.body.classList.contains('dmxo'))return;if(!$('#trd').hidden){trZu();return}
   if(e.target===$('#q')){if($('#q').value){e.preventDefault();$('#q').value='';renderTable()}else $('#q').blur();return}if(tippt(e)){e.target.blur();return}
   if(measOn)setMeas(false);else if(multi)setMulti(false);else deselect();return}
  if(offen()||tippt(e))return;

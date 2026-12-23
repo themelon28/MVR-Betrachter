@@ -176,7 +176,7 @@ function zmChange(){if(AR||!world)return;let d=Cam.position.distanceTo(Ctl.targe
  ZM.last=d;const n=Math.min(ZM.near,Math.max(d/50,.01));if(Math.abs(Cam.near-n)>n*.1){Cam.near=n;Cam.updateProjectionMatrix()}}
 let pendFit=false,lastAll=false,curPre;
 const wide=()=>matchMedia('(min-width:700px) and (min-height:500px)').matches;
-function fit(all,pre){lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
+function fit(all,pre){cancelAnimationFrame(fly);FLYZ=null;pxMovT=0;lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
  const P=[],BX=[],t=new THREE.Vector3(),seen=new Set(),
  add=B=>{BX.push(B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z)},
  meshes=(root,fn)=>{(function rec(o){if(!o.visible)return;if(o.isMesh&&o.geometry){const b=mBox(o);if(b)fn(o,b)}const c=o.children;for(let i=0;i<c.length;i++)rec(c[i])})(root)};
@@ -203,7 +203,8 @@ function fit(all,pre){lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
  /* senkrecht nur die Höhe unterhalb der Knopfleiste nutzen (sonst verschwindet z. B. die Turmspitze hinter „Start/Vorne/…“) */
  voUpd();const vh=$('#view').clientHeight,tv=Math.tan(THREE.MathUtils.degToRad(Cam.fov/2))*(vh?Math.max(.5,1-voTop()/vh):1),th=Math.tan(THREE.MathUtils.degToRad(Cam.fov/2))*Cam.aspect,Z=new THREE.Vector3(0,0,1),
  frame=(az,el)=>{const fwd=new THREE.Vector3(-Math.cos(el)*Math.sin(az),Math.cos(el)*Math.cos(az),-Math.sin(el)),right=new THREE.Vector3().crossVectors(fwd,Z).normalize(),up=new THREE.Vector3().crossVectors(right,fwd);
-  return{fwd,right,up,dist:cc=>P.reduce((q,p)=>{t.copy(p).sub(cc);return Math.max(q,Math.abs(t.dot(right))/th-t.dot(fwd),Math.abs(t.dot(up))/tv-t.dot(fwd))},0)*1.06}};
+  return{fwd,right,up,dist:cc=>P.reduce((q,p)=>{t.copy(p).sub(cc);return Math.max(q,Math.abs(t.dot(right))/th-t.dot(fwd),Math.abs(t.dot(up))/tv-t.dot(fwd))},0)*(TV?1.35:1.06)}};
+ if(!pre&&TV)pre=trvBlick();   // einzelne Traverse: von der Seite und mit Luft rundherum
  let best=null;if(pre)best={f:frame(pre[0],pre[1])};else for(let k=0;k<8;k++){const f=frame(k*Math.PI/4,.66),d=f.dist(c);if(!best||d<best.d)best={f,d}}
  const{fwd,right,up,dist}=best.f;
  Cam.near=AR?r:r/200;Cam.far=Math.max(r*60,rw*30)*(AR?30:1);Cam.updateProjectionMatrix();Ctl.minDistance=.01;ZM={t:Math.min(.35,r/15),near:r/200,last:0,ray:0};Ctl.maxDistance=rw*15*(AR?40:1);
@@ -211,33 +212,66 @@ function fit(all,pre){lastAll=!!all;curPre=pre;$('#pivr').hidden=true;wUpd();
   let x0=9,x1=-9,y0=9,y1=-9;P.forEach(p=>{t.copy(p).project(Cam);x0=Math.min(x0,t.x);x1=Math.max(x1,t.x);y0=Math.min(y0,t.y);y1=Math.max(y1,t.y)});
   c.addScaledVector(right,(x0+x1)/2*d*th).addScaledVector(up,(y0+y1)/2*d*tv)}
  Cam.position.copy(c).addScaledVector(fwd,-dist(c));Ctl.target.copy(c);Cam.lookAt(c);Ctl.update();dirty=true}
-let fly=0;
-function flyTo(c,dist,ms,nd){cancelAnimationFrame(fly);const t0=performance.now(),a=Ctl.target.clone(),off=Cam.position.clone().sub(a),d0=off.length()||1,dir0=off.divideScalar(d0),d1=dist||d0,T=ms||700,q=nd?new THREE.Quaternion().setFromUnitVectors(dir0,nd):null,qi=new THREE.Quaternion(),dir=dir0.clone();
+let fly=0,FLYZ=null;   // FLYZ = Ziel der laufenden Fahrt
+function flyTo(c,dist,ms,nd){cancelAnimationFrame(fly);const t0=performance.now(),a=Ctl.target.clone(),off=Cam.position.clone().sub(a),d0=off.length()||1,dir0=off.divideScalar(d0),d1=dist||d0,T=ms||700,q=nd?new THREE.Quaternion().setFromUnitVectors(dir0,nd):null,qi=new THREE.Quaternion(),dir=dir0.clone(),Z=FLYZ={d:d1,dir:(nd||dir0).clone()};setTimeout(()=>{if(FLYZ===Z)FLYZ=null},T+400);
  /* weich: zügig los, sanft abbremsen (für alle Kamerafahrten gleich) */
- const step=now=>{let k=Math.min(1,Math.max(0,(now-t0)/T));k=1-Math.pow(1-k,3.2);Ctl.target.lerpVectors(a,c,k);if(q)dir.copy(dir0).applyQuaternion(qi.set(0,0,0,1).slerp(q,k));Cam.position.copy(Ctl.target).addScaledVector(dir,d0+(d1-d0)*k);Cam.lookAt(Ctl.target);Ctl.update();dirty=true;if(k<1)pxMove();else pxMovT=0;if(k<1)fly=requestAnimationFrame(step)};
+ const step=now=>{let k=Math.min(1,Math.max(0,(now-t0)/T));k=1-Math.pow(1-k,3.2);Ctl.target.lerpVectors(a,c,k);if(q)dir.copy(dir0).applyQuaternion(qi.set(0,0,0,1).slerp(q,k));Cam.position.copy(Ctl.target).addScaledVector(dir,d0+(d1-d0)*k);Cam.lookAt(Ctl.target);Ctl.update();dirty=true;if(k<1)pxMove();else{pxMovT=0;if(FLYZ===Z)FLYZ=null}if(k<1)fly=requestAnimationFrame(step)};
  fly=requestAnimationFrame(step)}
 /* Drehpunkt: Doppeltippen auf Lampe, Traverse oder Objekt – die Ansicht dreht danach um diesen Punkt */
 function setPivot(c){flyTo(c,0,380);if(pivM)Sc.remove(pivM);pivM=new THREE.Mesh(new THREE.SphereGeometry(Math.max(Cam.position.distanceTo(c)*.012,.02),16,12),new THREE.MeshBasicMaterial({color:FARB().ak,depthTest:false,transparent:true,opacity:.9}));pivM.renderOrder=99;pivM.position.copy(c);Sc.add(pivM);clearTimeout(setPivot.t);setPivot.t=setTimeout(()=>{if(pivM){Sc.remove(pivM);pivM=null;dirty=true}},1600);dirty=true;$('#pivr').hidden=false;toast('Drehpunkt gesetzt – ⟲ oben setzt ihn zurück.')}
 $('#pivr').onclick=()=>{if(!world)return;wUpd();const b=new THREE.Box3();(lastAll?[world]:fx.filter(shown).map(f=>f.g)).forEach(g=>b.expandByObject(g));if(b.isEmpty())b.setFromObject(world);cancelAnimationFrame(fly);if(pivM){Sc.remove(pivM);pivM=null}
  /* Kamera bleibt exakt stehen: der Drehpunkt wandert nur auf der Blickachse zu der Stelle, die der Mitte des Rigs am nächsten liegt */
  if(!b.isEmpty()){const d=Ctl.target.clone().sub(Cam.position).normalize(),t=Math.max(b.getCenter(new THREE.Vector3()).sub(Cam.position).dot(d),(Ctl.minDistance||0)+.5,.5);Ctl.target.copy(Cam.position).addScaledVector(d,t);Ctl.update()}$('#pivr').hidden=true;dirty=true;toast('Drehpunkt zurückgesetzt – die Kamera bleibt, wo sie ist.')};
-/* freie Sicht beim Heranzoomen: liegt ein Vorhang, eine Traverse oder eine andere Lampe zwischen Kamera und Lampe, wird eine Blickrichtung ohne Hindernis gesucht */
-function freeDir(c,d,g,r){try{const cur=Cam.position.clone().sub(Ctl.target).normalize(),M=[],own=new Set(),sph=new THREE.Sphere(c,d),bb=new THREE.Box3();g.traverse(o=>own.add(o));wUpd();
-  world.traverse(o=>{if(!o.isMesh||own.has(o)||!o.geometry)return;for(let p=o;p;p=p.parent)if(!p.visible)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();if(o.geometry.boundingBox.isEmpty())return;bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);if(bb.intersectsSphere(sph))M.push(o)});
-  const rc=new THREE.Raycaster(),o0=new THREE.Vector3(),free=v=>{o0.copy(c).addScaledVector(v,r);rc.set(o0,v);rc.near=0;rc.far=Math.max(d-r,.1);return!rc.intersectObjects(M,false).length};
-  if(!M.length||free(cur))return null;const az=Math.atan2(cur.y,cur.x),el=Math.asin(Math.max(-1,Math.min(1,cur.z)));
-  for(const e of[el,.35,.8,-.25,1.2])for(const da of[0,.45,-.45,.9,-.9,1.4,-1.4,2,-2,2.6,-2.6,Math.PI]){if(e===el&&!da)continue;const v=new THREE.Vector3(Math.cos(az+da)*Math.cos(e),Math.sin(az+da)*Math.cos(e),Math.sin(e));if(free(v))return v}}catch(e){}
- return null}
+/* Kamerafahrt zu einer Lampe (Tabelle, Pfeile; neu ab 4.1):
+   - Abstand so, dass die Nachbarn mit im Bild sind; beim Weiterschalten bleiben Abstand und Blickrichtung gleich – auch die, die man selbst eingestellt hat.
+   - Gedreht wird nur, wenn die Lampe verdeckt ist oder man längs an der Traverse entlang schaut; dann die nächstliegende freie Richtung, bevorzugt quer zur Traverse.
+   - Während einer laufenden Fahrt zählt deren Ziel, nicht die Stelle, an der die Kamera gerade vorbeikommt (schnelles Tippen). */
+function sichtQuer(g){let a=0;try{const f=fx.find(f=>f.g===g),r=f&&trOf(f);if(r&&!r.g.vert){a=Math.atan2(r.g.d.y,r.g.d.x);if(Math.cos(a)<-1e-3)a+=Math.PI;return{a,ax:new THREE.Vector3(Math.cos(a),Math.sin(a),0)}}}catch(e){}return{a,ax:null}}
+/* Schneller Verdeckungstest: je Modell einmal ein Suchbaum über seine Dreiecke (gilt für alle Lampen/Traversen mit demselben Modell). Nur für die Kamerafahrt – Messen und Antippen nutzen weiter den genauen Raycaster. */
+const VBM=new WeakMap();
+function vbMake(g){let V=VBM.get(g);if(V)return V;const P=g.attributes.position,X=g.index,n=Math.floor((X?X.count:P.count)/3),T=new Float32Array(n*9),C=new Float32Array(n*3),I=new Uint32Array(n);
+ for(let k=0;k<n;k++){I[k]=k;for(let q=0;q<3;q++){const v=X?X.getX(k*3+q):k*3+q;T[k*9+q*3]=P.getX(v);T[k*9+q*3+1]=P.getY(v);T[k*9+q*3+2]=P.getZ(v)}for(let a=0;a<3;a++)C[k*3+a]=(T[k*9+a]+T[k*9+3+a]+T[k*9+6+a])/3}
+ const B=[],K=[];   // Knoten: Quader (6 Zahlen), dazu [Anfang, Anzahl] bei Blättern bzw. [rechtes Kind, 0]
+ const bau=(s,e)=>{const m=K.length/2;K.push(0,0);const b=[1/0,1/0,1/0,-1/0,-1/0,-1/0],c=[1/0,1/0,1/0,-1/0,-1/0,-1/0];
+  for(let k=s;k<e;k++){const t=I[k]*9;for(let q=0;q<9;q++){const a=q%3,v=T[t+q];if(v<b[a])b[a]=v;if(v>b[a+3])b[a+3]=v}for(let a=0;a<3;a++){const v=C[I[k]*3+a];if(v<c[a])c[a]=v;if(v>c[a+3])c[a+3]=v}}
+  B.push(...b);let a=0;for(let q=1;q<3;q++)if(c[q+3]-c[q]>c[a+3]-c[a])a=q;const h=(c[a]+c[a+3])/2;let r=s;if(e-s>6&&c[a+3]>c[a]){for(let k=s;k<e;k++)if(C[I[k]*3+a]<h){const x=I[k];I[k]=I[r];I[r++]=x}}
+  if(r===s||r===e){K[m*2]=s;K[m*2+1]=e-s;return}bau(s,r);K[m*2]=K.length/2;bau(r,e)};
+ if(n)bau(0,n);VBM.set(g,V={T,I,B:new Float32Array(B),K});return V}
+/* nach dem Laden in kleinen Häppchen vorbereiten, damit der erste Klick auf eine Lampe nicht stockt; pausiert, solange bewegt oder gerechnet wird */
+function vbVor(){clearTimeout(vbVor.t);const W=world,S=new Set();W.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.attributes.position&&!VBM.has(o.geometry))S.add(o.geometry)});const L=[...S],go=()=>{if(world!==W)return;if(!pxHold&&!busy&&!FLYZ){const t0=performance.now();while(L.length&&performance.now()-t0<6)vbMake(L.pop())}if(L.length)vbVor.t=setTimeout(go,25)};vbVor.t=setTimeout(go,400)}
+/* trifft die Strecke o + s·d (0 < s < 1) irgendein Dreieck? */
+function vbHit(V,o,d){const{T,I,B,K}=V;if(!K.length)return false;const S=[0],ox=o.x,oy=o.y,oz=o.z,dx=d.x,dy=d.y,dz=d.z,ix=1/(dx||1e-12),iy=1/(dy||1e-12),iz=1/(dz||1e-12);
+ while(S.length){const m=S.pop(),b=m*6;let a=(B[b]-ox)*ix,z=(B[b+3]-ox)*ix,lo=Math.min(a,z),hi=Math.max(a,z);a=(B[b+1]-oy)*iy;z=(B[b+4]-oy)*iy;lo=Math.max(lo,Math.min(a,z));hi=Math.min(hi,Math.max(a,z));a=(B[b+2]-oz)*iz;z=(B[b+5]-oz)*iz;lo=Math.max(lo,Math.min(a,z),0);hi=Math.min(hi,Math.max(a,z),1);if(lo>hi+1e-7)continue;
+  if(!K[m*2+1]){S.push(m+1,K[m*2]);continue}
+  for(let k=K[m*2],e=k+K[m*2+1];k<e;k++){const t=I[k]*9,x=T[t],y=T[t+1],w=T[t+2],ax=T[t+3]-x,ay=T[t+4]-y,az=T[t+5]-w,cx=T[t+6]-x,cy=T[t+7]-y,cz=T[t+8]-w,px=dy*cz-dz*cy,py=dz*cx-dx*cz,pz=dx*cy-dy*cx,q=ax*px+ay*py+az*pz;if(Math.abs(q)<1e-14)continue;
+   const f=1/q,sx=ox-x,sy=oy-y,sz=oz-w,u=f*(sx*px+sy*py+sz*pz);if(u<0||u>1)continue;const gx=sy*az-sz*ay,gy=sz*ax-sx*az,gz=sx*ay-sy*ax,v=f*(dx*gx+dy*gy+dz*gz);if(v<0||u+v>1)continue;const s=f*(cx*gx+cy*gy+cz*gz);if(s>0&&s<1)return true}}
+ return false}
+/* Anteil der Lampe (0…1), der aus Richtung v und Abstand d zu sehen ist: Mitte doppelt, sechs Punkte rundherum */
+function sichtFrei(c,d,g,r){const M=[],own=new Set(),sph=new THREE.Sphere(c,d),bb=new THREE.Box3();g.traverse(o=>own.add(o));wUpd();
+ world.traverse(o=>{if(!o.isMesh||own.has(o)||!o.geometry||!o.geometry.attributes.position)return;for(let p=o;p;p=p.parent)if(!p.visible)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();if(o.geometry.boundingBox.isEmpty())return;bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);if(bb.intersectsSphere(sph))M.push({g:o.geometry,i:o.matrixWorld.clone().invert(),b:bb.clone()})});
+ const o0=new THREE.Vector3(),e0=new THREE.Vector3(),u=new THREE.Vector3(),w=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),ray=new THREE.Ray(),h=new THREE.Vector3();
+ return(v,dd=d)=>{if(!M.length)return 1;u.set(0,0,1).cross(v);if(u.lengthSq()<1e-6)u.set(1,0,0);u.normalize();w.crossVectors(v,u);let n=0;
+  for(let k=-1;k<6;k++){o0.copy(c);if(k>=0)o0.addScaledVector(u,Math.cos(k*Math.PI/3)*r*.6).addScaledVector(w,Math.sin(k*Math.PI/3)*r*.6);e0.copy(c).addScaledVector(v,dd);h.subVectors(e0,o0).normalize();o0.addScaledVector(h,r);ray.set(o0,h);const l=o0.distanceTo(e0);let zu=false;
+   for(const m of M){if(!m.b.containsPoint(o0)){const q=ray.intersectBox(m.b,a);if(!q||q.distanceTo(o0)>l)continue}a.copy(o0).applyMatrix4(m.i);b.copy(e0).applyMatrix4(m.i).sub(a);if(vbHit(vbMake(m.g),a,b)){zu=true;break}}
+   if(!zu)n+=k<0?2:1}return n/8}}
+let LFZ=null;   // kurz näher herangefahren, weil es sonst keine freie Sicht gab: danach gilt wieder der alte Abstand
+function lampFahrt(g,c,r,neu){const dz=Math.max(r*9/Math.min(1,(Cam.aspect||1)*1.15),4.2,(Ctl.minDistance||0)*1.5),Z=FLYZ,cur=Z?Z.dir.clone():Cam.position.clone().sub(Ctl.target).normalize();let d0=Z?Z.d:Cam.position.distanceTo(Ctl.target);
+ if(LFZ&&Math.abs(d0-LFZ.ist)<.02)d0=LFZ.soll;LFZ=null;const fern=neu||d0>dz*2.2||d0<dz*.3;let d=fern?dz:d0,dir=cur;
+ try{const Q=sichtQuer(g),frei=sichtFrei(c,d,g,r),laengs=v=>Q.ax?Math.max(0,Math.abs(v.dot(Q.ax))-.75)*4:0,f0=frei(cur);
+  if(f0<.7||laengs(cur)>0||(fern&&Math.abs(cur.z)>.93)){const K=[],t0=performance.now();
+   for(const e of[.3,.05,.6,-.25,-.55,.95,1.35,-1])for(const da of[.25,-.25,0,.6,-.6,.95,-.95,1.35,-1.35])for(const h of[0,Math.PI]){const a=Q.a+da+h,v=new THREE.Vector3(Math.sin(a)*Math.cos(e),-Math.cos(a)*Math.cos(e),Math.sin(e));K.push({v,k:cur.angleTo(v)*(fern?.25:.6)+(h?.35:0)+Math.abs(e-.3)*.3+laengs(v)})}
+   K.sort((a,b)=>a.k-b.k);let best={v:cur,w:laengs(cur)+(1-f0)*5,f:f0};
+   for(const s of[1,.65,.42]){if(s<1&&best.f>=.6)break;for(const x of K){const k=x.k+(1-s)*1.5;if(k>=best.w||performance.now()-t0>45)break;const f=frei(x.v,d*s),w=k+(1-f)*5;if(w<best.w)best={v:x.v,w,f,s}}}
+   dir=best.v;if(best.s<1){LFZ={soll:d,ist:d*best.s};d=LFZ.ist}}}catch(e){console.warn('Kamerafahrt:',e)}
+ flyTo(c,d,fern?750:480,dir)}
 /* Markierung der gewählten Lampe: Rahmen + halbdurchsichtiger Kasten, der beim Ankommen kurz aufleuchtet.
-   zoom: true = heranfahren (Patch), 'nav' = Pfeile: beim ersten Schritt heranfahren, danach im gleichen Abstand weiter; immer so gedreht, dass nichts davor ist */
+   zoom: true = heranfahren (Patch), 'nav' = Pfeile: beim ersten Schritt heranfahren, danach in gleichem Abstand und gleicher Richtung weiter (lampFahrt) */
 function mark3d(g,focus,zoom){if(helper){Sc.remove(helper);helper.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});helper=null}cancelAnimationFrame(mark3d.a);
  if(g){g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(g);if(b.isEmpty()){const p=new THREE.Vector3().setFromMatrixPosition(g.matrixWorld);b.set(p.clone().addScalar(-.15),p.clone().addScalar(.15))}
   const c=b.getCenter(new THREE.Vector3()),r=Math.max(b.getSize(new THREE.Vector3()).length()/2,.2);b.expandByScalar(.08);
   helper=new THREE.Group();const fr=new THREE.Box3Helper(b,FARB().ak);fr.material.depthTest=false;fr.material.transparent=true;fr.renderOrder=98;
   const s=b.getSize(new THREE.Vector3()),bx=new THREE.Mesh(new THREE.BoxGeometry(s.x,s.y,s.z),new THREE.MeshBasicMaterial({color:FARB().ak,transparent:true,opacity:.16,depthWrite:false}));bx.position.copy(c);bx.renderOrder=97;helper.add(bx,fr);Sc.add(helper);
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){const t0=performance.now(),an=now=>{const k=Math.min(1,(now-t0)/700);bx.material.opacity=.16+.34*(1-k)*(1-k);bx.scale.setScalar(1+.12*(1-k)*(1-k));dirty=true;if(k<1)mark3d.a=requestAnimationFrame(an)};mark3d.a=requestAnimationFrame(an)}
-  if(focus){const dz=Math.max(r*6.5/Math.min(1,Cam.aspect||1),3,(Ctl.minDistance||0)*1.5),cur=Cam.position.distanceTo(Ctl.target);let d=0,ms=420;
-   if(zoom===true){d=dz;ms=750}else if(zoom==='nav'){d=cur>dz*1.8||cur<dz*.4?dz:cur;ms=cur>dz*1.8?750:520}
-   flyTo(c,d,ms,zoom?freeDir(c,d||cur,g,r):null)}}
+  if(focus){if(zoom)lampFahrt(g,c,r,zoom===true);else flyTo(c,0,420)}}
  dirty=true}
 

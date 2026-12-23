@@ -152,7 +152,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 #cams{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:5px}
 #cams .btn{flex:1;min-height:34px;padding:0 4px;font-size:13px;justify-content:center;background:var(--chip);color:var(--t);border:1px solid var(--l)}
 #cams .btn.on{background:var(--ab);color:#111;border-color:var(--a)}
-#start{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:18px;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 0,var(--g1) 0,transparent 55%),radial-gradient(ellipse at 100% 100%,var(--g2) 0,transparent 50%),var(--bg)}
+#hero{display:none}#start{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:18px;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 0,var(--g1) 0,transparent 55%),radial-gradient(ellipse at 100% 100%,var(--g2) 0,transparent 50%),var(--bg)}
 #start[hidden]{display:none}
 #start .k{color:var(--a);font-weight:700;letter-spacing:.14em;font-size:13px;text-transform:uppercase}
 #start h2{margin:0;font-size:clamp(30px,8vw,56px);line-height:1.08;max-width:14em}#start h2 span{color:var(--a)}
@@ -334,13 +334,19 @@ body.split #trv{padding-top:56px}body.drag #trv{transition:none}
 #trvl{flex:1;overflow:auto;padding:8px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:10px;align-content:start}
 .tc{cursor:pointer}.tc canvas{width:100%;height:28px;display:block;border-radius:6px;margin:2px 0 6px}
 #trd{position:fixed;inset:0;z-index:39;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#trd[hidden]{display:none}
-#trdh{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--p);border-bottom:1px solid var(--l);flex-wrap:wrap}#trdh b{font-size:18px}#trdh span{color:var(--m);font-size:13px;flex:1;min-width:140px}#trdh label{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
-#trdb{flex:1;min-height:0;display:flex}#trdv{flex:1;min-width:0;min-height:0;position:relative;display:flex}
-body.trdni #trdi{display:none}#trdi{flex:0 0 330px;overflow:auto;border-left:1px solid var(--l);padding:10px 12px;font-size:14px;background:var(--p)}
+#trdh{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--p);border-bottom:1px solid var(--l);flex-wrap:wrap}#trdh b{font-size:18px}#trdh span{color:var(--m);font-size:13px;flex:1;min-width:140px}
+#trdb{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}#trdv{flex:1;min-width:0;min-height:0;position:relative;display:flex;margin-bottom:48px}
+/* Liste als Blatt von unten (4.1): zu = nur die Griffzeile */
+#trsh{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--p);border-top:1px solid var(--l);transform:translateY(calc(100% - 48px));transition:transform .34s var(--ease)}body.trup #trsh{transform:none}
+#trgr{flex:0 0 47px;display:flex;align-items:center;gap:10px;padding:6px 14px 0;position:relative;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;font-size:15px}#trgr i{position:absolute;left:50%;top:6px;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:var(--m)}#trgr span{margin-left:auto;color:var(--a);font-weight:600}
+#trtb{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#trtb label{display:flex;align-items:center;gap:6px;white-space:nowrap;margin-right:auto}#trdx em{font-style:normal}
+#trdi{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--l);padding:10px 14px 20px;font-size:14px;background:var(--p);display:flex;flex-direction:column;gap:14px}#trdc{display:contents}#trtb{order:0}.trl{order:1}.tra{order:2}#trrf{order:3}
+@media (min-width:900px){#trdi{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:12px 28px}#trtb{grid-column:1/-1}#trrf{grid-column:1;grid-row:2}.tra{grid-column:1}.trl{grid-column:2;grid-row:2/span 2}#trrf[hidden]+#trdc .tra{grid-row:2/span 2}#trdrf{display:none}}
 #trdi h4{margin:4px 0 6px;font-size:14px}#trdi .tsum{font-weight:700;margin:0 0 6px}#trdi .tm{color:var(--m);margin:0 0 6px;font-size:13px}#trdi canvas{width:100%;height:30px;display:block;border-radius:6px;margin:4px 0 8px}
 #trdi ol{margin:0 0 10px;padding-left:22px}#trdi li{margin:2px 0}#trdi li i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:#ffb547}#trdi li i.o{background:#7fd3ff}#trdi li span{color:var(--m);font-size:12px;margin-left:6px}
 #trdi table{width:100%;font-size:13px}#trdi td{padding:6px 5px}#trdi tr[data-i]{cursor:pointer}#trdi tr[data-i]:hover td{background:var(--rs)}
-@media not all and (min-width:700px) and (min-height:500px){#trdb{flex-direction:column}#trdi{flex:0 0 36%;border-left:0;border-top:1px solid var(--l)}}
+@media not all and (min-width:700px) and (min-height:500px){#trdh{flex-wrap:nowrap;gap:6px;padding:6px 8px}#trdh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}#trds{display:none}#trdx em{display:none}#trdx::after{content:"✕"}}
+/* im Traversen-Fenster liegt nichts über dem 3D, was nicht zur Traverse gehört */body.trdo #lg,body.trdo #hint{display:none}
 body.trdo #trdv #view{display:block!important;flex:1 1 auto!important;opacity:1!important;pointer-events:auto!important;padding:0!important;border:0!important;min-height:0}
 body.trdo #cams .mx,body.trdo #vwb,body.trdo #fitm{display:none!important}
 /* --- Navigation im Lampen-Pop-up --- */
@@ -378,10 +384,10 @@ body.tabsw header,body.tabsw #sb,body.tabsw #det,body.tabsw #side,body.tabsw #ta
 .mi.sw .tg::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0007;transition:transform .32s var(--ease)}
 .mi.sw.on .tg{background:var(--ab)}.mi.sw.on .tg::after{transform:translateX(18px)}
 /* „Lampen zeigen“ in der Traversen-Ansicht: Schalter wie in den Dialogen */
-#trdh input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:0 0 42px;width:42px;height:24px;margin:0;border-radius:12px;background:var(--l);border:1px solid var(--l);position:relative;cursor:pointer;transition:background .25s var(--ease),border-color .25s var(--ease)}
-#trdh input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0007;transition:transform .32s var(--ease)}
-#trdh input[type=checkbox]:checked{background:var(--ab);border-color:var(--ab)}#trdh input[type=checkbox]:checked::after{transform:translateX(18px)}
-#trdh input[type=checkbox]:focus-visible{outline:2px solid var(--a);outline-offset:2px}#trdh label{gap:8px;cursor:pointer}#trdh span{line-height:1.3}
+#trtb input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:0 0 42px;width:42px;height:24px;margin:0;border-radius:12px;background:var(--l);border:1px solid var(--l);position:relative;cursor:pointer;transition:background .25s var(--ease),border-color .25s var(--ease)}
+#trtb input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0007;transition:transform .32s var(--ease)}
+#trtb input[type=checkbox]:checked{background:var(--ab);border-color:var(--ab)}#trtb input[type=checkbox]:checked::after{transform:translateX(18px)}
+#trtb input[type=checkbox]:focus-visible{outline:2px solid var(--a);outline-offset:2px}#trtb label{gap:8px;cursor:pointer}#trdh span{line-height:1.3}
 /* Ansichtsknöpfe im 3D nicht über die ganze Breite ziehen (große Bildschirme) */
 #cams .btn{max-width:136px}
 .dlg input[type=checkbox],.dlg input[type=checkbox]::after{transition-timing-function:var(--ease)}
@@ -494,3 +500,15 @@ kbd{display:inline-block;min-width:22px;padding:1px 7px;text-align:center;font-f
 .apl button{border:0;background:none;color:var(--t);font:inherit;font-weight:800;min-height:28px;padding:0 5px;cursor:pointer}.apl button.z{font-weight:400;color:var(--m)}#det3 .pm .lk{display:inline;padding:4px 2px;font-weight:700}
 #tb tr.ar td{background:var(--p);cursor:pointer;font-size:14px}#tb tr.ar td.fid{color:var(--t);white-space:nowrap}#tb tr.ar{--c:var(--ab,transparent)}#tb tr.ar small{color:var(--m)}#trdi tr[data-ab]{cursor:pointer}#trdi tr[data-ab] td:nth-child(2){white-space:nowrap}#trdi td:last-child{white-space:normal}
 @media(max-width:440px){.apl{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Pfeile im Lampen-Pop-up (4.1): immer ganz unten, feste Breite und Höhe – die Knöpfe bleiben beim Weiterschalten an derselben Stelle.
+   Das Pop-up ist flach (FID, Universum, Adresse in einer Zeile) und die Legende weg, damit die Lampe frei zu sehen ist. */
+body.pnav #det3{padding:8px 10px 0;overflow-x:clip;scrollbar-width:none}body.pnav #det3::-webkit-scrollbar{display:none}body.pnav #lg{display:none}
+body.pnav #det3 .pcn{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:0 10px;align-items:center}body.pnav #det3 .ph{display:contents}body.pnav #det3 .pv{grid-row:1;grid-column:3;margin:0;gap:12px;justify-content:flex-end}body.pnav #det3 .xb{grid-row:1;grid-column:4;margin:0}body.pnav #det3 .pm{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.pnav #det3 .pt{white-space:nowrap}
+body.pnav #det3 .bt{margin-top:6px}.pnw{position:sticky;bottom:0;margin:6px -10px 0;padding:0 10px 8px;background:var(--p);border-top:1px solid var(--l)}.pnw .pnc{margin:5px 0 3px}.pnv button{height:46px;min-height:0}.pnv.pn2 button{height:42px;min-height:0}.pnv .pnt{max-height:40px}
+.pnw .pnu{width:100%;border:0;background:none;padding:3px 0;margin:3px 0 0;font-family:inherit;text-align:left;cursor:pointer;justify-content:space-between}.pnu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.pnu em{color:var(--a);opacity:1;flex:0 0 auto}
+@media (min-width:700px) and (min-height:500px){body.pnav #det3{width:340px;max-width:calc(100% - 16px)}}
+
+/* Menü mit Suche, Weitermachen (4.1) */
+#msq{flex:0 0 auto;height:42px;margin:2px 2px 6px;padding:0 12px;border:1px solid var(--l);border-radius:10px;background:var(--bg);color:var(--t);font-size:16px;min-width:0}#msn{padding:10px 12px}#menu.such .mg,#menu.such .msep,#menu .mi.nt{display:none!important}#menu.such .mgc{max-height:none;padding-left:0}#menu{min-width:min(290px,calc(100vw - 16px))}
+#sweit{flex-direction:column;align-items:flex-start;gap:3px;border-left:4px solid var(--ab)}#sweit[hidden]{display:none}#sweit b{overflow-wrap:anywhere}#sweit span{white-space:normal;color:var(--m);font-size:14px}

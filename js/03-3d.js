@@ -76,7 +76,7 @@ function init3d(groups,onPick,onMiss,onLong,onDouble,onAny){
   const now=Date.now();if(onDouble&&tap&&now-tap.t<380&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<30){tap=null;onDouble(hitAny(e.clientX,e.clientY));return}tap={x:e.clientX,y:e.clientY,t:now};
   const i=pickAt(e.clientX,e.clientY),an=ansPick(e.clientX,e.clientY,i);if(an){ansSel(an,'3d');return}if(i==null){if(onMiss)onMiss();return}onPick(i)});
  new ResizeObserver(resize).observe($('#view'));resize();new ResizeObserver(()=>{$('#view').style.setProperty('--camh',$('#cams').offsetHeight+'px')}).observe($('#cams'));
- Ctl.addEventListener('change',()=>zmChange());Ctl.addEventListener('start',pxLow);Ctl.addEventListener('end',pxHigh);
+ Ctl.addEventListener('change',()=>zmChange());Ctl.addEventListener('start',()=>{cancelAnimationFrame(fly);FLYZ=null;pxMovT=0;pxLow()});Ctl.addEventListener('end',pxHigh);
  (function loop(){requestAnimationFrame(loop);if(VO.c!==VO.t)voApply();if(pxRed&&!pxMoving())dirty=true;pxLoop();leiBild(dirty);if(dirty){dirty=false;ansBild();if(stkOn&&(!STKG||STKG.userData.v!==WU.v||STKG.userData.T!==TRS))try{stkBuild()}catch(e){}pxDraw();updLabels();stkLbl();refLbl();ansLbl()}})()}   // nächstes Bild zuerst anmelden: ein Fehler hält die Schleife nicht an
 function resize(){const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;R.setSize(w,h,false);Cam.aspect=w/h;Cam.updateProjectionMatrix();voApply(true);pxDraw();dirty=true;try{placeMbar()}catch(e){}voUpd()}
 /* Bildmitte über dem Lampen-Pop-up: verdeckt das Pop-up unten die ganze Breite, wird das Bild um die halbe verdeckte Höhe nach oben verschoben
@@ -85,7 +85,7 @@ function resize(){const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)
 let VO={c:0,t:0};
 /* oben verdeckt die Knopfleiste (Start/Vorne/…) einen Streifen – auch der wird abgezogen (Mitte rückt um die halbe Höhe nach unten) */
 function voTop(){const c=$('#cams');return c&&c.offsetHeight?c.offsetTop+c.offsetHeight+4:0}
-function voUpd(){const v=$('#view'),d=$('#det3');let bot=0;if(v&&d&&!d.hidden&&v.clientHeight){const h=v.clientHeight,b=d.offsetTop;if(d.offsetWidth>v.clientWidth*.6&&b<h)bot=Math.max(0,Math.min(h*.7,h-b))}
+function voUpd(){const v=$('#view'),d=$('#det3');let bot=0;if(v&&d&&!d.hidden&&v.clientHeight){const h=v.clientHeight,b=d.offsetTop;if((d.offsetWidth>v.clientWidth*.6||navOn&&!ANSEL&&d.offsetLeft+d.offsetWidth>v.clientWidth/2-50)&&b<h)bot=Math.max(0,Math.min(h*.7,h-b))}
  const t=Math.round((bot-voTop())/2);if(t!==VO.t){VO.t=t;dirty=true;if(!bot||matchMedia('(prefers-reduced-motion:reduce)').matches){VO.c=t;voApply(true)}}}
 function voApply(now){if(!Cam)return;const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;if(!now){const d=VO.t-VO.c;VO.c=Math.abs(d)<.6?VO.t:VO.c+d*.18}
  if(VO.c)Cam.setViewOffset(w,h,0,VO.c,w,h);else if(Cam.view)Cam.clearViewOffset();dirty=true}
@@ -93,7 +93,7 @@ function clear3d(){pxReset();smpClear();if(world){Sc.remove(world);world.travers
  world.traverse(o=>{if(o.geometry)o.geometry.dispose();for(const m of[].concat(o.material||[])){if(m.map)m.map.dispose();m.dispose()}});Sc.remove(world);world=new THREE.Group();Sc.add(world);dirty=true}
 function setWorld(w){pxReset();Sc.remove(world);world=w;Sc.add(w);
  /* Lagen sind nach dem Laden fest: lokale Matrizen einmal berechnen und einfrieren (spart bei großen Szenen das ständige Neuberechnen) */
- w.updateMatrixWorld(true);w.traverse(o=>{if(o!==w)o.matrixAutoUpdate=false});WU.w=null;setCam('start')}
+ w.updateMatrixWorld(true);w.traverse(o=>{if(o!==w)o.matrixAutoUpdate=false});WU.w=null;setCam('start');vbVor()}
 /* Weltmatrizen nur neu rechnen, wenn sich die Lage der ganzen Szene geändert hat (z. B. Drehen um 90°) */
 let WU={w:null,m:new THREE.Matrix4(),v:0},FB=new WeakMap();
 function wUpd(){if(!world)return;world.updateMatrix();if(WU.w!==world||!WU.m.equals(world.matrix)){world.updateMatrixWorld(true);WU.w=world;WU.m.copy(world.matrix);WU.v++}}

@@ -46,28 +46,35 @@ function freeRows(F){const n=F.length,P=F.map(navPos),near=new Array(n).fill(1e9
  const key=r=>r.map(i=>F[i].fid||'').filter(Boolean).sort(nat)[0]||'';return R.map(r=>({k:key(r),p:P[r[0]],L:r.map(i=>F[i])})).sort((q,w)=>(!q.k-!w.k)||nat(q.k,w.k)||w.p.y-q.p.y||q.p.x-w.p.x||q.p.z-w.p.z)}
 function navTracks(){const T=trs();if(NAVT&&NAVT.T===T)return NAVT;wUpd();const S=T.ord.map(k=>({L:T.G[k].lamps.filter(f=>!navDummy(f)),n:T.G[k].label})).filter(s=>s.L.length);
  freeRows(fx.filter(f=>!navDummy(f)&&T.of.get(f.i).g<0)).forEach(r=>S.push({L:r.L,n:''}));const at=new Map();S.forEach((s,k)=>s.L.forEach(f=>at.set(f.i,k)));return NAVT={T,S,at}}
-function navCalc(k,b){const f0=fx[b];if(!f0)return null;if(k==='up'||k==='dn'){const j=curList.indexOf(f0)+(k==='dn'?1:-1);return curList[j]&&j>=0?{j:curList[j].i}:null}
- const N=navTracks(),ti=N.at.get(b);if(ti==null)return null;const D=NAVD&&NAVD.at===b?NAVD:{},dir=k==='next'?1:-1,on=f=>shown(f)&&f.g.visible,vis=s=>s.L.filter(f=>f===f0||on(f)),L=vis(N.S[ti]),q=L.indexOf(f0)+(D.flip?-dir:dir),nm=t=>N.S[t].n||'Ohne Traverse';
+/* Zweite Pfeilreihe ▲ ▼ (ab 4.1): Standard = vorige/nächste Lampe desselben Typs entlang der Traverse (tp/tn), umschaltbar auf Patch-Reihenfolge (up/dn) */
+let NAVTY=true;try{NAVTY=localStorage.getItem('mvr-navtyp')!=='0'}catch(e){}
+const navArt=f=>f.type||f.spec||f.name||'',navK=k=>NAVTY?(k==='up'?'tp':'tn'):k;
+function setNavTy(on){NAVTY=!!on;try{localStorage.setItem('mvr-navtyp',NAVTY?'1':'0')}catch(e){}if(sel!=null&&fx[sel]&&!$('#det3').hidden&&navOn&&!ANSEL)panel(sel)}
+function navCalc(k,b){const f0=fx[b];if(!f0)return null;const ty=k==='tp'||k==='tn';if(ty)k=k==='tn'?'next':'prev';if(k==='up'||k==='dn'){const j=curList.indexOf(f0)+(k==='dn'?1:-1);return curList[j]&&j>=0?{j:curList[j].i}:null}
+ const N=navTracks(),ti=N.at.get(b);if(ti==null)return null;const D=!TV&&NAVD&&NAVD.at===b?NAVD:{},dir=k==='next'?1:-1,art=navArt(f0),on=f=>shown(f)&&f.g.visible&&(!ty||navArt(f)===art),vis=s=>s.L.filter(f=>f===f0||on(f)),L=vis(N.S[ti]),q=L.indexOf(f0)+(D.flip?-dir:dir),nm=t=>N.S[t].n||'Ohne Traverse';
  if(L[q])return{j:L[q].i,flip:!!D.flip,from:D.from};
+ /* im Traversen-Fenster: weiter mit der nächsten Traverse (Reihenfolge wie ◀ ▶ oben), vorwärts ab ihrem Anfang, rückwärts ab ihrem Ende */
+ if(TV){const A=trAll();for(let t=TV.i+dir;A[t];t+=dir){const M=A[t].lamps.filter(f=>shown(f)&&!navDummy(f)&&(!ty||navArt(f)===art));if(M.length)return{j:M[dir>0?0:M.length-1].i,flip:false,to:A[t].label,tv:t}}return null}
  /* über das Ende hinaus: zurück, woher man gerade kam – sonst zur nächsten Strecke, an ihr näheres Ende */
  const R=D.from;if(R&&R.dir===-dir&&R.e===b&&fx[R.j]&&on(fx[R.j]))return{j:R.j,flip:R.flip,from:R.from,to:nm(N.at.get(R.j))};
  for(let t=ti+dir;N.S[t];t+=dir){const M=vis(N.S[t]);if(!M.length)continue;const o=navPos(f0),e=M[M.length-1],end=M.length>1&&navPos(e).distanceTo(o)<navPos(M[0]).distanceTo(o)-.01,j=(end?e:M[0]).i;
   return{j,flip:M.length>1?(end?dir>0:dir<0):!!D.flip,to:nm(t),from:{j:b,e:j,flip:!!D.flip,dir,from:D.from}}}
  return null}
 function navStep(k){if(!fx.length)return;if(sel==null||!fx[sel]||!shown(fx[sel])||!fx[sel].g.visible){const f=curList.find(f=>f.g.visible);if(f)navTo(f.i);return}
- const r=navCalc(k,sel);if(!r){const t=k==='dn'?'Ende der Liste':k==='up'?'Anfang der Liste':TV?'Ende der Traverse erreicht':k==='next'?'Letzte Lampe erreicht':'Erste Lampe erreicht';$('#navl').textContent=t;if(!$('#det3').hidden)toast(t);return}
- NAVD=k==='next'||k==='prev'?{at:r.j,flip:r.flip,from:r.from}:null;panel.dir=k==='next'||k==='dn'?1:-1;navTo(r.j)}
+ const r=navCalc(k,sel);if(!r){const t=k==='dn'?'Ende der Liste':k==='up'?'Anfang der Liste':TV?'Ende der Traverse erreicht':k==='tn'||k==='tp'?'Keine weitere Lampe dieses Typs':k==='next'?'Letzte Lampe erreicht':'Erste Lampe erreicht';$('#navl').textContent=t;if(!$('#det3').hidden)toast(t);return}
+ NAVD=/^(next|prev|tn|tp)$/.test(k)?{at:r.j,flip:r.flip,from:r.from}:null;panel.dir=/^(next|dn|tn)$/.test(k)?1:-1;if(TV&&r.tv!=null){const d=panel.dir;trvOpen(r.tv);panel.dir=d}navTo(r.j)}
 /* Pfeile im Lampen-Pop-up: jeder Knopf zeigt schon, wohin er springt (FID · Universum.Adresse) */
 /* Eine Reihe ◀ ▶ entlang der Traverse; die Patch-Reihenfolge ▲ ▼ nur, wenn sie andere Lampen ansteuert (sonst doppelt) */
 function navHtml(i){const lb=j=>{const f=fx[j];return'<b style="color:'+esc(f.col)+'">'+esc(fidT(f)||'–')+'</b><em>'+(f.u?f.u+'.'+f.a:'–')+'</em>'},bt=(k,ar,pre,r)=>'<button type="button" data-pn="'+k+'"'+(r?'':' disabled')+'><span class="pna">'+(pre?ar:'')+'</span><span class="pnt">'+(r?(r.to?'<small>'+esc(r.to)+'</small>':'')+lb(r.j):'<em>Ende</em>')+'</span><span class="pna">'+(pre?'':ar)+'</span></button>';
- const rp=navCalc('prev',i),rn=navCalc('next',i),ru=navCalc('up',i),rd=navCalc('dn',i),J=r=>r?r.j:-1,tch=matchMedia('(pointer:coarse)').matches;
+ const rp=navCalc('prev',i),rn=navCalc('next',i),U=navK('up'),V=navK('dn'),ru=navCalc(U,i),rd=navCalc(V,i),tch=matchMedia('(pointer:coarse)').matches;
  let h='<div class="pnc">'+(trOf(fx[i])?'Entlang der Traverse':'Benachbarte Lampen')+(tch?' <em>· auch wischen</em>':'')+'</div><div class="pnv">'+bt('prev','◀',1,rp)+bt('next','▶',0,rn)+'</div>';
- if(J(rp)!==J(ru)||J(rn)!==J(rd))h+='<div class="pnc">Patch-Reihenfolge</div><div class="pnv pn2">'+bt('up','▲',1,ru)+bt('dn','▼',0,rd)+'</div>';return'<div class="pnw">'+h+'</div>'}
+ /* immer beide Reihen, damit nichts springt; Tipp auf die Überschrift wechselt zwischen gleichem Typ und Patch-Reihenfolge */
+ h+='<button type="button" class="pnc pnu" data-nty title="Umschalten: gleicher Lampentyp oder Patch-Reihenfolge"><span>'+(NAVTY?'Gleicher Typ: '+esc(navArt(fx[i])||'–'):'Patch-Reihenfolge')+'</span><em>⇄ '+(NAVTY?'Patch':'Typ')+'</em></button><div class="pnv pn2">'+bt(U,'▲',1,ru)+bt(V,'▼',0,rd)+'</div>';return'<div class="pnw">'+h+'</div>'}
 /* Wischen über das Pop-up: nach links = nächste Lampe, nach rechts = vorige */
 {let w=null;const d=$('#det3');d.addEventListener('pointerdown',e=>{w=navOn&&e.isPrimary&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)?{x:e.clientX,y:e.clientY,t:Date.now()}:null});
  d.addEventListener('pointerup',e=>{const p=w;w=null;if(!p||Date.now()-p.t>700)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)<55||Math.abs(dx)<2*Math.abs(dy))return;panel.sw=Date.now();navStep(dx<0?'next':'prev')});d.addEventListener('pointercancel',()=>{w=null})}
 function upPnav(){document.body.classList.toggle('pnav',navOn&&!$('#det3').hidden)}
-addEventListener('keydown',e=>{if(!navOn||offen(true)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName||''))return;const k={ArrowRight:'next',ArrowLeft:'prev',ArrowDown:'dn',ArrowUp:'up'}[e.key];if(k){e.preventDefault();navStep(k)}});
+addEventListener('keydown',e=>{if(!navOn||offen(true)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName||''))return;const k={ArrowRight:'next',ArrowLeft:'prev',ArrowDown:navK('dn'),ArrowUp:navK('up')}[e.key];if(k){e.preventDefault();navStep(k)}});
 document.querySelectorAll('#nav [data-n]').forEach(b=>b.onclick=()=>navStep(b.dataset.n));$('#navx').onclick=()=>setNav(false);
 let selH=[],areaGeo=null;
 function updMbar(){try{detRefresh()}catch(e){}markSel();clearTimeout(mflash.t);$('#mb').textContent=msel.size?(msel.size===1?'1 Lampe':msel.size+' Lampen')+' ausgewählt':'Lampen in Tabelle oder 3D antippen'}

@@ -43,7 +43,7 @@ $('#mstat').onclick=showStats;$('#mhelp').onclick=showHelp;$('#mabout').onclick=
 /* ===== Gesamtsicherung: alle eigenen Projekte (je als .mvrprojekt im Inneren) + Einstellungen (localStorage mvr-*) in einer
  Datei „MVR-Betrachter Sicherung JJJJ-MM-TT.mvrsicherung“. Einlesen legt Projekte an (gleichnamige wahlweise überspringen),
  übernimmt Einstellungen auf Wunsch, ergänzt Notizen/Ansichten (Gerät hat Vorrang) und lädt dann neu. Löscht nie etwas. */
-const ALL_SKIP=new Set(['mvr-bak','mvr-bakhint','mvr-updspaet','mvr-srvfb','mvr-recent','mvr-phn','mvr-lbpend']),ALL_MERGE=new Set(['mvr-notes','mvr-views','mvr-plug','mvr-tpl','mvr-imp','mvr-trovud',...DATK]);
+const ALL_SKIP=new Set(['mvr-bak','mvr-bakhint','mvr-updspaet','mvr-srvfb','mvr-recent','mvr-weiter','mvr-phn','mvr-lbpend']),ALL_MERGE=new Set(['mvr-notes','mvr-views','mvr-plug','mvr-tpl','mvr-imp','mvr-trovud',...DATK]);
 async function allExport(){if(busy)return;busy=true;try{const r=await pList(),P=r.p.filter(p=>!p.srv).sort((a,b)=>a.created-b.created),out={},man={app:'MVR-Betrachter',kind:'alles',format:1,version:VER,saved:Date.now(),projekte:[],settings:{}};
  for(let i=0;i<P.length;i++){status('Sichere Projekt „'+P[i].name+'“ ('+(i+1)+' von '+P.length+') …',5+85*i/P.length);await sleep();const k=await projPack(P[i].id);if(!k)continue;const fn='projekte/'+i+'.mvrprojekt';out[fn]=[k.zip,{level:0}];man.projekte.push({file:fn,name:P[i].name,mvr:k.man.files.length})}
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^mvr-/.test(k)&&!ALL_SKIP.has(k))man.settings[k]=localStorage.getItem(k)}

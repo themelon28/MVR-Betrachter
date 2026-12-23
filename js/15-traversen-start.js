@@ -72,7 +72,30 @@ $('#stkb').onclick=()=>{if(!fx.length||!world)return;if(!stkOn&&!trs().G.some(g=
 /* --- 3D je Traverse: die normale 3D-Ansicht wandert in das Traversen-Fenster, dort ist nur diese Traverse (und wahlweise ihre Lampen) zu sehen --- */
 function trvOpen(gi){const L=trAll();if(!L[gi]||!R)return;if(AR)try{areaEnd()}catch(e){}if(measOn)try{setMeas(false)}catch(e){}tzEnd();if(multi)setMulti(false);closePanel();
  if(!TV){const v=$('#view');TV={home:v.parentNode,next:v.nextSibling,cam:[Cam.position.clone(),Ctl.target.clone(),lastAll,curPre],hid:[]};$('#trdv').appendChild(v);document.body.classList.add('trdo');$('#trd').hidden=false}
- TV.i=gi;TV.g=L[gi];trvVis();trvInfo();lastAll=true;setCam('start')}
+ const neu=!TV.g,k=neu?'start':(document.querySelector('#cams [data-c].on')||{dataset:{c:'start'}}).dataset.c;   // beim Durchsteppen bleibt die gewählte Ansicht
+ TV.i=gi;TV.g=L[gi];if(neu)trUp(false);trvVis();trvInfo();lastAll=true;setCam(k)}
+/* „Start“ für eine einzelne Traverse: quer zu ihrer Länge aus Publikumsrichtung, leicht schräg von oben – nie der Länge nach (dann verdeckt das vordere Ende alles).
+   Im Hochformat stärker gedreht, damit lange Traversen nicht nur ein dünner Strich sind. */
+function trvBlick(){const g=TV.g,hoch=Cam.aspect<.9;if(g.vert)return[.35,.3];let a=Math.atan2(g.d.y,g.d.x);if(Math.cos(a)<-1e-3)a+=Math.PI;return[a+(hoch?.6:.25),hoch?.5:.4]}
+/* Liste mit FIDs und Maßen als Blatt von unten: unten bleibt nur die Griffzeile, das 3D hat den ganzen Platz. Hochziehen, antippen oder darauf scrollen
+   schiebt sie ganz herein; Griff oder Listenanfang nach unten ziehen, Zurück und Esc schieben sie wieder weg. */
+function trUp(on){document.body.classList.toggle('trup',on);$('#trsh').style.transform='';$('#trdi').inert=!on;$('#trgr').setAttribute('aria-expanded',on);$('#trga').textContent=on?'▼ zurück zum 3D':'▲ FIDs und Maße';if(!on)$('#trdi').scrollTop=0}
+function trZu(){if(document.body.classList.contains('trup'))trUp(false);else trvClose()}
+{const sh=$('#trsh'),gr=$('#trgr'),li=$('#trdi'),up=()=>document.body.classList.contains('trup');let P=null;
+ const los=(y,t)=>{P={y,y0:y,ly:y,t,lt:t,v:0,h:sh.offsetHeight-gr.offsetHeight,b:up()?0:sh.offsetHeight-gr.offsetHeight};sh.style.transition='none'},
+ zieh=(y,t)=>{if(t>P.lt)P.v=(y-P.ly)/(t-P.lt);P.ly=y;P.lt=t;sh.style.transform='translateY('+Math.max(0,Math.min(P.h,P.b+y-P.y0))+'px)'},
+ ende=()=>{const d=P.ly-P.y0,v=P.v,war=up();P=null;sh.style.transition='';if(Math.abs(d)<6)return false;trUp(Math.abs(v)>.35?v<0:war?d<sh.offsetHeight*.2:d<-sh.offsetHeight*.15);return true};
+ gr.addEventListener('pointerdown',e=>{if(e.button)return;los(e.clientY,e.timeStamp);try{gr.setPointerCapture(e.pointerId)}catch(x){}});
+ gr.addEventListener('pointermove',e=>{if(P)zieh(e.clientY,e.timeStamp)});
+ gr.addEventListener('pointerup',()=>{if(P&&!ende())trUp(!up())});gr.addEventListener('pointercancel',()=>{if(P){P=null;sh.style.transition='';trUp(up())}});
+ gr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();trUp(!up())}});
+ let rad=0;gr.addEventListener('wheel',e=>{e.preventDefault();if(e.timeStamp-rad>400&&(e.deltaY>0)!==up()){rad=e.timeStamp;trUp(e.deltaY>0)}},{passive:false});
+ li.addEventListener('wheel',e=>{const r=e.timeStamp-rad;rad=e.timeStamp;if(e.deltaY<0&&li.scrollTop<=0&&r>400)trUp(false)},{passive:true});
+ /* in der Liste: am Anfang nach unten ziehen schiebt sie weg, sonst scrollt sie normal */
+ let y0=null;li.addEventListener('touchstart',e=>{y0=e.touches.length===1&&li.scrollTop<=0&&!e.target.closest('input')?e.touches[0].clientY:null},{passive:true});
+ li.addEventListener('touchmove',e=>{if(P){e.preventDefault();zieh(e.touches[0].clientY,e.timeStamp);return}if(y0==null)return;const d=e.touches[0].clientY-y0;if(d<-4)y0=null;else if(d>8&&e.cancelable){e.preventDefault();los(e.touches[0].clientY,e.timeStamp)}},{passive:false});
+ ['touchend','touchcancel'].forEach(n=>li.addEventListener(n,()=>{y0=null;if(P&&!ende())trUp(true)}));
+ $('#trdrf').onclick=()=>$('#trrf').scrollIntoView({block:'start',behavior:'smooth'})}
 function trvVis(){const g=TV.g,ids=new Set(TVL?g.lamps.map(f=>f.i):[]);pxDirty();TV.hid.forEach(o=>{o.visible=true});TV.hid=[];
  fx.forEach(f=>{f.g.visible=ids.has(f.i)});for(const n in SM)SM[n].forEach(m=>{m.visible=false});
  (function rec(o){if(o.userData.fid!==undefined)return;if((o.isLine||o.isPoints)&&o.visible){o.visible=false;TV.hid.push(o)}o.children.forEach(rec)})(world);
@@ -80,20 +103,19 @@ function trvVis(){const g=TV.g,ids=new Set(TVL?g.lamps.map(f=>f.i):[]);pxDirty()
  if(sel!=null&&fx[sel]&&!fx[sel].g.visible)mark3d(null);markSel([]);if(stkOn)stkBuild();mkLabels();dirty=true}
 /* nur = true: Bezugspunkt-Feld stehen lassen (es wird gerade darin getippt) */
 function trvInfo(nur){if(!TV)return;if(!nur)refBox();const L=trAll(),g=TV.g,P=trPieces(g),T=trs(),ty=[...new Set(P.map(x=>x.ty).filter(Boolean))];$('#trdt').textContent=g.label;
- const fr=trFrame(g);$('#trds').textContent=(TV.i+1)+' / '+L.length+' · '+(fr?'kein Traversenteil':lm(g.len)+' m · '+P.length+' Stück'+(P.length===1?'':'e'))+' · '+g.lamps.length+' Lampe'+(g.lamps.length===1?'':'n')+(carTxt(g)?' · '+carTxt(g):'');$('#trdl').checked=TVL;$('#trdp').disabled=$('#trdn').disabled=L.length<2;
+ const fr=trFrame(g);$('#trds').textContent=(TV.i+1)+' / '+L.length+' · '+(fr?'kein Traversenteil':lm(g.len)+' m · '+P.length+' Stück'+(P.length===1?'':'e'))+' · '+g.lamps.length+' Lampe'+(g.lamps.length===1?'':'n')+(carTxt(g)?' · '+carTxt(g):'');$('#trdl').checked=TVL;$('#trgt').textContent=g.lamps.filter(sysOn).length+' Lampe'+(g.lamps.filter(sysOn).length===1?'':'n');$('#trdrf').hidden=!!g.vert;$('#trdp').disabled=$('#trdn').disabled=L.length<2;
  const z=zaehlT(g);
- $('#trdc').innerHTML=(fr?'<h4>Kein Traversenteil</h4><p class="tm">Dieses Teil (z. B. Beleuchtungsleiter, Bühne, Treppe) ist keine Traverse und zählt nicht zur Stückelung. Lampen-Abstände unten in m ab dem Bezugspunkt.</p><canvas width="1024" height="34"></canvas>'
+ $('#trdc').innerHTML='<div class="tra">'+(fr?'<h4>Kein Traversenteil</h4><p class="tm">Dieses Teil (z. B. Beleuchtungsleiter, Bühne, Treppe) ist keine Traverse und zählt nicht zur Stückelung. Lampen-Abstände unten in m ab dem Bezugspunkt.</p><canvas width="1024" height="34"></canvas>'
   :'<h4>Stückelung</h4><p class="tsum">'+esc(stkRun(stkSeq(g)))+'</p>'+trZus(g)+(ty.length===1?'<p class="tm">Typ: '+esc(ty[0])+'</p>':'')+'<canvas width="1024" height="34"></canvas><p class="tm">Reihenfolge '+z+', Angaben in m ab dem Bezugspunkt:</p><ol>'+P.map((x,k)=>'<li><i style="background:'+stkCss(stkCI().get(stkKey(x)))+'"></i><b>'+lm(x.len)+' m</b><span>'+lm(x.t0-g.ref)+' bis '+lm(x.t1-g.ref)+(ty.length>1&&x.ty?' · '+esc(x.ty):'')+'</span></li>').join('')+'</ol>')
-  +ansListe(g)+'<h4>Lampen an dieser Traverse</h4>'+(g.lamps.some(sysOn)?'<table><tbody>'+g.lamps.filter(sysOn).map(f=>{const r=T.of.get(f.i);return'<tr data-i="'+f.i+'"><td class="fid" style="--c:'+esc(f.col)+'"><b style="color:'+esc(f.col)+'">'+esc(fidT(f)||'–')+'</b></td><td>'+(f.u?f.u+'.'+f.a:'–')+'</td><td>'+esc(tpTxt(Object.assign({},r,{g})))+'</td>'+(plugAny()?'<td><b>'+esc(plug(f)||'–')+'</b></td>':'')+'<td>'+esc(f.name)+'</td></tr>'}).join('')+'</tbody></table>':'<p class="tm">Keine Lampen erkannt.</p>');
+  +ansListe(g)+'</div><div class="trl"><h4>Lampen an dieser Traverse</h4>'+(g.lamps.some(sysOn)?'<table><tbody>'+g.lamps.filter(sysOn).map(f=>{const r=T.of.get(f.i);return'<tr data-i="'+f.i+'"><td class="fid" style="--c:'+esc(f.col)+'"><b style="color:'+esc(f.col)+'">'+esc(fidT(f)||'–')+'</b></td><td>'+(f.u?f.u+'.'+f.a:'–')+'</td><td>'+esc(tpTxt(Object.assign({},r,{g})))+'</td>'+(plugAny()?'<td><b>'+esc(plug(f)||'–')+'</b></td>':'')+'<td>'+esc(f.name)+'</td></tr>'}).join('')+'</tbody></table>':'<p class="tm">Keine Lampen erkannt.</p>')+'</div>';
  trBar($('#trdi canvas'),g)}
-$('#trdi').addEventListener('click',e=>{const r=e.target.closest('tr[data-i]');if(!r)return;const i=+r.dataset.i;if(!fx[i]||!fx[i].g.visible){toast('Lampen sind ausgeblendet – „Lampen zeigen“ einschalten.');return}select(i,'nav');panel(i)});
-function trvClose(quiet){if(!TV)return;const t=TV;TV=null;closePanel();t.hid.forEach(o=>{o.visible=true});const v=$('#view');t.home.insertBefore(v,t.next&&t.next.parentNode===t.home?t.next:null);document.body.classList.remove('trdo');$('#trd').hidden=true;
+$('#trdi').addEventListener('click',e=>{const r=e.target.closest('tr[data-i]');if(!r)return;const i=+r.dataset.i;if(!fx[i]||!fx[i].g.visible){toast('Lampen sind ausgeblendet – „Lampen zeigen“ einschalten.');return}trUp(false);select(i,'nav');panel(i)});
+function trvClose(quiet){if(!TV)return;const t=TV;TV=null;closePanel();t.hid.forEach(o=>{o.visible=true});const v=$('#view');t.home.insertBefore(v,t.next&&t.next.parentNode===t.home?t.next:null);document.body.classList.remove('trdo','trup');$('#trd').hidden=true;
  if(quiet||!world)return;pxDirty();fx.forEach(f=>{f.g.visible=shownB(f)});for(const n in SM){const on=!FL.lay.has(n);SM[n].forEach(m=>{m.visible=on})}
  fit(t.cam[2],t.cam[3]);cancelAnimationFrame(fly);Cam.position.copy(t.cam[0]);Ctl.target.copy(t.cam[1]);Cam.lookAt(Ctl.target);Ctl.update();if(stkOn)stkBuild();mkLabels();markSel();dirty=true}
-{let ni=false;try{ni=localStorage.getItem('mvr-trdni')==='1'}catch(e){}const ap=()=>{document.body.classList.toggle('trdni',ni);$('#trdlist').textContent=ni?'Liste einblenden':'Liste ausblenden'};ap();$('#trdlist').onclick=()=>{ni=!ni;try{localStorage.setItem('mvr-trdni',ni?'1':'0')}catch(e){}ap()}}
 $('#trdx').onclick=()=>trvClose();$('#trdp').onclick=()=>{const n=trAll().length;trvOpen((TV.i+n-1)%n)};$('#trdn').onclick=()=>{const n=trAll().length;trvOpen((TV.i+1)%n)};
 $('#trdl').onchange=()=>{TVL=$('#trdl').checked;try{localStorage.setItem('mvr-trvl',TVL?'1':'0')}catch(e){}if(TV){if(!TVL)closePanel();trvVis()}};
-addEventListener('keydown',e=>{if(e.key!=='Escape'||!TV)return;if(document.querySelector('#cfd:not([hidden]),#nmd:not([hidden]),#pvd:not([hidden]),#menu:not([hidden]),#edd:not([hidden]),#std:not([hidden]),#skd:not([hidden])')||!$('#det3').hidden)return;trvClose()},true);
+addEventListener('keydown',e=>{if(e.key!=='Escape'||!TV)return;if(document.querySelector('#cfd:not([hidden]),#nmd:not([hidden]),#pvd:not([hidden]),#menu:not([hidden]),#edd:not([hidden]),#std:not([hidden]),#skd:not([hidden])')||!$('#det3').hidden)return;e.stopImmediatePropagation();trZu()},true);
 /* --- Stückelung als PDF: Liste 1 = Materialbedarf je Strecke (nur Anzahl × Länge) mit Gesamtbedarf, Liste 2 = Reihenfolge der Stücke wie gezeichnet --- */
 /* Unplausible Strecken – nur ohne Lampen (mit Lampen ist es sicher eine Traverse): Rigging-Name, untypischer Querschnitt, Einzelstück > 6 m. Leer = plausibel */
 const TRNO=/kettenzug|hoist|motor|chain|bridle|anschlag|haken|hook|seil|rope|sling|sch[äa]kel|shackle/i,skCm=v=>v<.01?'<1':Math.round(v*100),skNm=g=>g.label.replace(/\s*\(ohne Lampen\)/i,'').replace(/\s*\d+\b/g,'').trim()||'Traverse';
